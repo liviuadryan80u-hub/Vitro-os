@@ -1,11 +1,16 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,14 +31,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QueryStats
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,8 +60,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AiPersonalizationResult
@@ -68,6 +85,7 @@ import com.example.data.IconStyle
 import com.example.data.LauncherSettings
 import com.example.data.ThemeMode
 import com.example.data.VitroDefaults
+import com.example.data.getAppCheckDebugToken
 import com.example.launcher.DeviceStatus
 import com.example.launcher.IconPackInfo
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -121,12 +139,22 @@ fun SettingsSheet(
     onOpenDefaultLauncher: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenUsageAccess: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    initialTab: Int = 0,
+    personalGeminiApiKey: String = "",
+    keyVerificationLoading: Boolean = false,
+    keyVerificationMessage: Pair<Boolean, String>? = null,
+    onSavePersonalGeminiKey: (String) -> Unit = {},
+    onVerifyPersonalGeminiKey: (String) -> Unit = {}
 ) {
     BackHandler(onBack = onClose)
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val glass = LocalGlassConfig.current
-    var activeTab by remember { mutableStateOf(0) } // 0=Teme, 1=Iconite, 2=Gesturi, 3=Sistem
+    var activeTab by remember(initialTab) { mutableStateOf(initialTab) } // 0=Teme, 1=Iconite, 2=Gesturi, 3=Sistem
     var preferenceInput by remember { mutableStateOf("") }
+    var appCheckCopied by remember { mutableStateOf(false) }
+    val appCheckToken = remember(context) { getAppCheckDebugToken(context) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -169,7 +197,11 @@ fun SettingsSheet(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 IconButton(onClick = onClose, modifier = Modifier.testTag("settings_close_button")) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Închide setările")
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Închide setările",
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
                 }
             }
 
@@ -267,6 +299,33 @@ fun SettingsSheet(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.error
                                         )
+                                        if ("app check" in aiPersonalizationError.lowercase() || "cheia" in aiPersonalizationError.lowercase()) {
+                                            Button(
+                                                onClick = { activeTab = 3 },
+                                                colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.fillMaxWidth().testTag("open_ai_key_from_themes")
+                                            ) {
+                                                Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Adaugă cheie Google AI Studio")
+                                            }
+                                        }
+                                        if ("app check" in aiPersonalizationError.lowercase() && appCheckToken.isNotBlank()) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                    cm?.setPrimaryClip(ClipData.newPlainText("AppCheckDebugToken", appCheckToken))
+                                                    appCheckCopied = true
+                                                },
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(if (appCheckCopied) "Token App Check copiat!" else "Copiază token App Check")
+                                            }
+                                        }
                                     }
                                     aiPersonalizationProposal?.let { prop ->
                                         GlassSurface(
@@ -421,17 +480,34 @@ fun SettingsSheet(
                                             )
                                         }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
                                         BackdropPreset.entries.forEach { preset ->
                                             val sel = day.backdropPreset == preset.name
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (sel) glass.accent.copy(alpha = 0.24f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(
+                                                        if (sel) glass.accent.copy(alpha = 0.24f)
+                                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                                    )
                                                     .clickable { onUpdateDailyTheme(day.copy(backdropPreset = preset.name)) }
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Text(preset.labelRo, style = MaterialTheme.typography.labelSmall)
+                                                Text(
+                                                    text = preset.labelRo,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (sel) glass.accent else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                             }
                                         }
                                     }
@@ -756,8 +832,152 @@ fun SettingsSheet(
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.sign_out))
                                     }
+                                    var keyDraft by remember(personalGeminiApiKey) { mutableStateOf(personalGeminiApiKey) }
+                                    var showKeyPlain by remember { mutableStateOf(false) }
+                                    val hasSavedKey = personalGeminiApiKey.isNotBlank()
+
+                                    GlassSurface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        tintColor = glass.accent.copy(alpha = 0.14f)
+                                    ) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                                    Icon(Icons.Rounded.Key, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("Cheie personală Gemini AI", style = MaterialTheme.typography.titleMedium)
+                                                }
+                                                Text(
+                                                    text = if (hasSavedKey) "DIRECT ACTIV" else "APP CHECK",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (hasSavedKey) MaterialTheme.colorScheme.tertiary else glass.accent
+                                                )
+                                            }
+                                            Text(
+                                                text = "Lipește o cheie gratuită din Google AI Studio (salvată exclusiv local pe telefon, niciodată în cloud/backup) ca Gemini AI să meargă direct în APK.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            OutlinedTextField(
+                                                value = keyDraft,
+                                                onValueChange = { keyDraft = it.trim().take(256) },
+                                                label = { Text("Cheie API Google AI Studio") },
+                                                placeholder = { Text("AIzaSy...") },
+                                                singleLine = true,
+                                                visualTransformation = if (showKeyPlain) VisualTransformation.None else PasswordVisualTransformation(),
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                                                trailingIcon = {
+                                                    IconButton(onClick = { showKeyPlain = !showKeyPlain }) {
+                                                        Icon(
+                                                            imageVector = if (showKeyPlain) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                            contentDescription = if (showKeyPlain) "Ascunde cheia" else "Afișează cheia"
+                                                        )
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
+                                                modifier = Modifier.fillMaxWidth().testTag("personal_gemini_key_input")
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Button(
+                                                    onClick = { onVerifyPersonalGeminiKey(keyDraft) },
+                                                    enabled = !keyVerificationLoading && keyDraft.isNotBlank(),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.weight(1f).testTag("verify_gemini_key_button")
+                                                ) {
+                                                    if (keyVerificationLoading) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(16.dp),
+                                                            strokeWidth = 2.dp,
+                                                            color = MaterialTheme.colorScheme.onPrimary
+                                                        )
+                                                    } else {
+                                                        Text("Testează & Salvează", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onSavePersonalGeminiKey(keyDraft) },
+                                                    enabled = keyDraft.isNotBlank(),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.testTag("save_gemini_key_button")
+                                                ) {
+                                                    Text("Salvează")
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                TextButton(
+                                                    onClick = { uriHandler.openUri("https://aistudio.google.com/apikey") },
+                                                    modifier = Modifier.testTag("open_aistudio_apikey_link")
+                                                ) {
+                                                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text("Obține cheie gratuită")
+                                                }
+                                                if (hasSavedKey) {
+                                                    TextButton(
+                                                        onClick = {
+                                                            keyDraft = ""
+                                                            onSavePersonalGeminiKey("")
+                                                        },
+                                                        modifier = Modifier.testTag("clear_gemini_key_button")
+                                                    ) {
+                                                        Text("Șterge cheia", color = MaterialTheme.colorScheme.error)
+                                                    }
+                                                }
+                                            }
+                                            keyVerificationMessage?.let { (ok, msg) ->
+                                                Text(
+                                                    text = msg,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (appCheckToken.isNotBlank()) {
+                                        GlassSurface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(16.dp),
+                                            tintColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                                        ) {
+                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text("Alternativ: Firebase App Check (fără cheie)", style = MaterialTheme.typography.labelLarge, color = glass.accent)
+                                                Text(
+                                                    text = "Token: ${appCheckToken.take(8)}…${appCheckToken.takeLast(6)} • Adaugă-l în Firebase Console → App Check → Manage debug tokens.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                        cm?.setPrimaryClip(ClipData.newPlainText("AppCheckDebugToken", appCheckToken))
+                                                        appCheckCopied = true
+                                                    },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.fillMaxWidth().testTag("copy_app_check_token_button")
+                                                ) {
+                                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(if (appCheckCopied) "Token copiat în clipboard!" else "Copiază token App Check")
+                                                }
+                                            }
+                                        }
+                                    }
                                     Text(
-                                        text = "VitroOS v1.4 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.4.1 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

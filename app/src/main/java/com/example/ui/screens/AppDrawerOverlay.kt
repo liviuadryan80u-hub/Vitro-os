@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -57,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -64,6 +69,7 @@ import com.example.R
 import com.example.data.AppFolder
 import com.example.data.IconStyle
 import com.example.data.LauncherSettings
+import com.example.data.getAppCheckDebugToken
 import com.example.launcher.InstalledApp
 import com.example.ui.components.AppIconItem
 import com.example.ui.components.StyledAppIcon
@@ -88,10 +94,12 @@ fun AppDrawerOverlay(
     onOpenFolder: (AppFolder) -> Unit,
     onDeleteFolder: (String) -> Unit,
     onLaunchApp: (InstalledApp) -> Unit,
-    onAppLongClick: (InstalledApp) -> Unit
+    onAppLongClick: (InstalledApp) -> Unit,
+    onOpenAiKeySettings: () -> Unit = {}
 ) {
     BackHandler(onBack = onClose)
 
+    val context = LocalContext.current
     val glass = LocalGlassConfig.current
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
@@ -102,6 +110,7 @@ fun AppDrawerOverlay(
     var selectedTab by remember { mutableStateOf("SMART") } // SMART, FOLDERS, ALL
     var selectedCategory by remember { mutableStateOf("Toate") }
     var showCreateFolderDialog by remember { mutableStateOf(false) }
+    var tokenCopied by remember { mutableStateOf(false) }
 
     val availableCategories = remember(visibleApps) {
         val cats = visibleApps.map { it.category }.distinct().sorted()
@@ -255,17 +264,46 @@ fun AppDrawerOverlay(
 
             if (!aiError.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
+                val appCheckToken = remember(context) { getAppCheckDebugToken(context) }
                 GlassSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     tintColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
                 ) {
-                    Text(
-                        text = aiError,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                    )
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = aiError,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if ("app check" in aiError.lowercase() || "cheia" in aiError.lowercase()) {
+                            Button(
+                                onClick = onOpenAiKeySettings,
+                                colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("drawer_open_ai_key_settings")
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Adaugă cheie Google AI Studio")
+                            }
+                        }
+                        if ("app check" in aiError.lowercase() && appCheckToken.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("AppCheckDebugToken", appCheckToken))
+                                    tokenCopied = true
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("drawer_copy_appcheck_token")
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (tokenCopied) "Token copiat! Adaugă-l în Firebase App Check" else "Copiază token App Check")
+                            }
+                        }
+                    }
                 }
             }
 

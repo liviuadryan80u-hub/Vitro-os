@@ -43,6 +43,7 @@ class LocalVitroExtrasStore(private val context: Context) {
     private val keyShowGlassPill = booleanPreferencesKey("show_glass_pill")
     private val keyHapticsEnabled = booleanPreferencesKey("haptics_enabled")
     private val keyAutoDriveBluetooth = booleanPreferencesKey("auto_drive_bluetooth")
+    private val keyPersonalGeminiApiKey = stringPreferencesKey("personal_gemini_api_key_local")
 
     val extrasFlow: Flow<VitroExtrasState> = context.vitroExtrasDataStore.data.map { prefs ->
         VitroExtrasState(
@@ -63,7 +64,8 @@ class LocalVitroExtrasStore(private val context: Context) {
             oneHandMode = prefs[keyOneHandMode] ?: false,
             showGlassPill = prefs[keyShowGlassPill] ?: true,
             hapticsEnabled = prefs[keyHapticsEnabled] ?: true,
-            autoDriveBluetooth = prefs[keyAutoDriveBluetooth] ?: false
+            autoDriveBluetooth = prefs[keyAutoDriveBluetooth] ?: false,
+            personalGeminiApiKey = prefs[keyPersonalGeminiApiKey].orEmpty()
         )
     }
 
@@ -243,6 +245,13 @@ class LocalVitroExtrasStore(private val context: Context) {
 
     suspend fun setAutoDriveBluetooth(enabled: Boolean) {
         context.vitroExtrasDataStore.edit { it[keyAutoDriveBluetooth] = enabled }
+    }
+
+    suspend fun setPersonalGeminiApiKey(apiKey: String) {
+        val clean = apiKey.trim().take(256)
+        context.vitroExtrasDataStore.edit { prefs ->
+            if (clean.isBlank()) prefs.remove(keyPersonalGeminiApiKey) else prefs[keyPersonalGeminiApiKey] = clean
+        }
     }
 
     private fun parseNotes(raw: String): List<QuickNoteItem> {

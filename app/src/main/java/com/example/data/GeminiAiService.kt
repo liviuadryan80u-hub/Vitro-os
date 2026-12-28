@@ -13,15 +13,25 @@ import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 private const val TAG = "VitroGeminiAi"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
+private val AI_STUDIO_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -175,6 +185,227 @@ class GeminiAiService {
         return false
     }
 
+    private val httpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(12, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun organizeJsonSchema(): JSONObject = JSONObject().apply {
+        put("type", "OBJECT")
+        put("properties", JSONObject().apply {
+            put("headline", JSONObject().put("type", "STRING"))
+            put("summary", JSONObject().put("type", "STRING"))
+            put("focusTip", JSONObject().put("type", "STRING"))
+            put("suggestedWidgetTitle", JSONObject().put("type", "STRING"))
+            put("recommendedPackages", JSONObject().apply {
+                put("type", "ARRAY")
+                put("items", JSONObject().put("type", "STRING"))
+            })
+            put("folders", JSONObject().apply {
+                put("type", "ARRAY")
+                put("items", JSONObject().apply {
+                    put("type", "OBJECT")
+                    put("properties", JSONObject().apply {
+                        put("name", JSONObject().put("type", "STRING"))
+                        put("packages", JSONObject().apply {
+                            put("type", "ARRAY")
+                            put("items", JSONObject().put("type", "STRING"))
+                        })
+                    })
+                    put("required", JSONArray().put("name").put("packages"))
+                })
+            })
+        })
+        put(
+            "required",
+            JSONArray()
+                .put("headline")
+                .put("summary")
+                .put("focusTip")
+                .put("suggestedWidgetTitle")
+                .put("recommendedPackages")
+                .put("folders")
+        )
+    }
+
+    private fun personalizeJsonSchema(): JSONObject = JSONObject().apply {
+        put("type", "OBJECT")
+        put("properties", JSONObject().apply {
+            put("themeMode", JSONObject().put("type", "STRING"))
+            put("activeIconStyle", JSONObject().put("type", "STRING"))
+            put("gridColumns", JSONObject().put("type", "INTEGER"))
+            put("iconScale", JSONObject().put("type", "NUMBER"))
+            put("showHomeLabels", JSONObject().put("type", "BOOLEAN"))
+            put("showSearchBar", JSONObject().put("type", "BOOLEAN"))
+            put("batterySaverGlass", JSONObject().put("type", "BOOLEAN"))
+            put("accentHex", JSONObject().put("type", "STRING"))
+            put("glassOpacity", JSONObject().put("type", "NUMBER"))
+            put("blurIntensity", JSONObject().put("type", "INTEGER"))
+            put("focusProfile", JSONObject().put("type", "STRING"))
+            put("dockPackages", JSONObject().apply {
+                put("type", "ARRAY")
+                put("items", JSONObject().put("type", "STRING"))
+            })
+            put("pinnedPackages", JSONObject().apply {
+                put("type", "ARRAY")
+                put("items", JSONObject().put("type", "STRING"))
+            })
+            put("explanationRo", JSONObject().put("type", "STRING"))
+        })
+        put(
+            "required",
+            JSONArray()
+                .put("themeMode")
+                .put("activeIconStyle")
+                .put("gridColumns")
+                .put("iconScale")
+                .put("showHomeLabels")
+                .put("showSearchBar")
+                .put("batterySaverGlass")
+                .put("accentHex")
+                .put("glassOpacity")
+                .put("blurIntensity")
+                .put("focusProfile")
+                .put("dockPackages")
+                .put("pinnedPackages")
+                .put("explanationRo")
+        )
+    }
+
+    private fun stripMarkdownJsonFences(raw: String): String {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("```")) return trimmed
+        val firstNewline = trimmed.indexOf('\n')
+        if (firstNewline < 0) return trimmed.removePrefix("```").removeSuffix("```").trim()
+        return trimmed.substring(firstNewline + 1)
+            .removeSuffix("```")
+            .trim()
+    }
+
+    private suspend fun callAiStudioDirect(
+        apiKey: String,
+        prompt: String,
+        responseSchema: JSONObject?,
+        maxTokens: Int
+    ): String = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        var lastError: Exception? = null
+        val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+        for (modelName in AI_STUDIO_MODELS) {
+            currentCoroutineContext().ensureActive()
+            val generationConfigObj = JSONObject().apply {
+                put("maxOutputTokens", maxTokens)
+                put("temperature", 0.35)
+                if (responseSchema != null) {
+                    put("responseMimeType", "application/json")
+                    put("responseSchema", responseSchema)
+                }
+            }
+            val bodyJson = JSONObject().apply {
+                put("contents", JSONArray().put(JSONObject().apply {
+                    put("role", "user")
+                    put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                }))
+                put("generationConfig", generationConfigObj)
+            }.toString()
+
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
+                .addHeader("x-goog-api-key", cleanKey)
+                .post(bodyJson.toRequestBody(jsonMediaType))
+                .build()
+
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    val respText = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        val root = JSONObject(respText)
+                        val candidates = root.optJSONArray("candidates")
+                        val firstCandidate = candidates?.optJSONObject(0)
+                        val parts = firstCandidate?.optJSONObject("content")?.optJSONArray("parts")
+                        val out = buildString {
+                            if (parts != null) {
+                                for (i in 0 until parts.length()) {
+                                    val part = parts.optJSONObject(i) ?: continue
+                                    if (!part.optBoolean("thought", false)) {
+                                        append(part.optString("text"))
+                                    }
+                                }
+                            }
+                        }
+                        if (out.isNotBlank()) return@withContext out
+                        throw IllegalStateException("Modelul $modelName a returnat un răspuns gol.")
+                    }
+
+                    val apiErrMsg = try {
+                        JSONObject(respText).optJSONObject("error")?.optString("message").orEmpty()
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    val lower = apiErrMsg.lowercase()
+                    when (response.code) {
+                        400 -> {
+                            if ("api key" in lower || "api_key" in lower || "key not valid" in lower) {
+                                throw IllegalArgumentException("Cheia Google AI Studio este invalidă. Verifică să fie copiată corect din aistudio.google.com/apikey.")
+                            }
+                            lastError = IllegalStateException(apiErrMsg.ifBlank { "Cerere invalidă ($modelName)." })
+                        }
+                        401, 403 -> {
+                            throw SecurityException("Cheia introdusă nu are acces la Gemini API. Generează o cheie nouă în aistudio.google.com/apikey.")
+                        }
+                        404, 429, 500, 502, 503, 504 -> {
+                            Log.w(TAG, "AI Studio $modelName failed (${response.code}): $apiErrMsg")
+                            lastError = IllegalStateException(
+                                if (response.code == 429) "Limita temporară pentru această cheie a fost atinsă. Încearcă în câteva secunde."
+                                else apiErrMsg.ifBlank { "Serviciul Gemini ($modelName) este ocupat (${response.code})." }
+                            )
+                        }
+                        else -> {
+                            lastError = IllegalStateException(apiErrMsg.ifBlank { "Eroare Gemini API (${response.code})." })
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                throw e
+            } catch (e: SecurityException) {
+                throw e
+            } catch (e: IOException) {
+                throw IOException("Nu s-a putut contacta Google AI Studio. Verifică conexiunea la internet.", e)
+            }
+        }
+        throw lastError ?: IllegalStateException("Nu s-a putut obține un răspuns de la Gemini API.")
+    }
+
+    suspend fun verifyPersonalApiKey(apiKey: String): Result<String> {
+        val clean = apiKey.trim()
+        if (clean.length < 20) {
+            return Result.failure(IllegalArgumentException("Cheia pare prea scurtă. Copiază cheia completă din aistudio.google.com/apikey."))
+        }
+        return try {
+            val reply = callAiStudioDirect(
+                apiKey = clean,
+                prompt = "Răspunde cu un singur cuvânt: OK",
+                responseSchema = null,
+                maxTokens = 16
+            )
+            if (reply.isNotBlank()) {
+                Result.success("Conexiune Gemini AI reușită! Cheia funcționează direct pe telefon.")
+            } else {
+                Result.failure(IllegalStateException("Răspuns gol de la Gemini API."))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private suspend fun <T> runWithFallback(block: suspend (GenerativeModel) -> T): T {
         try {
             return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
@@ -194,7 +425,8 @@ class GeminiAiService {
         visibleApps: List<InstalledApp>,
         hourOfDay: Int,
         batteryPercent: Int,
-        activeNotificationCount: Int
+        activeNotificationCount: Int,
+        personalApiKey: String = ""
     ): Result<AiOrganizationResult> {
         if (visibleApps.isEmpty()) {
             return Result.failure(IllegalStateException("Nu există aplicații vizibile pentru analiză."))
@@ -218,14 +450,24 @@ class GeminiAiService {
                 Folosește EXCLUSIV valorile exacte de `pkg=` din lista de mai sus. Nu inventa pachete.
             """.trimIndent()
 
-            val jsonRaw = runWithFallback { model ->
-                val buffer = StringBuilder()
-                model.generateContentStream(prompt).collect { chunk ->
-                    val delta = chunk.text
-                    if (!delta.isNullOrEmpty()) buffer.append(delta)
+            val rawOutput = if (personalApiKey.isNotBlank()) {
+                callAiStudioDirect(
+                    apiKey = personalApiKey,
+                    prompt = prompt,
+                    responseSchema = organizeJsonSchema(),
+                    maxTokens = 4096
+                )
+            } else {
+                runWithFallback { model ->
+                    val buffer = StringBuilder()
+                    model.generateContentStream(prompt).collect { chunk ->
+                        val delta = chunk.text
+                        if (!delta.isNullOrEmpty()) buffer.append(delta)
+                    }
+                    buffer.toString()
                 }
-                buffer.toString()
             }
+            val jsonRaw = stripMarkdownJsonFences(rawOutput)
 
             if (jsonRaw.isBlank()) {
                 return Result.failure(IllegalStateException("Modelul AI a returnat un răspuns gol."))
@@ -282,7 +524,7 @@ class GeminiAiService {
             Log.e(TAG, "Gemini AI organization failed", e)
             val rawMsg = e.localizedMessage.orEmpty()
             val friendlyError = if ("app check" in rawMsg.lowercase()) {
-                Exception("Gemini AI cere verificare App Check (activă doar în AI Studio). Folosește „Sortează local” pentru organizare instantă offline.")
+                Exception("Pentru Gemini AI pe telefon, adaugă cheia ta personală Google AI Studio în Setări → Sistem & Cloud, sau autorizează token-ul App Check în Firebase Console.")
             } else {
                 e
             }
@@ -295,7 +537,8 @@ class GeminiAiService {
         userPreferenceText: String,
         hourOfDay: Int,
         batteryPercent: Int,
-        currentSettings: LauncherSettings
+        currentSettings: LauncherSettings,
+        personalApiKey: String = ""
     ): Result<AiPersonalizationResult> {
         if (visibleApps.isEmpty()) {
             return Result.failure(IllegalStateException("Nu există aplicații vizibile pentru personalizare."))
@@ -321,38 +564,48 @@ class GeminiAiService {
                 Folosește EXCLUSIV pachete existente `pkg=` din listă.
             """.trimIndent()
 
-            val jsonRaw = try {
-                withTimeout(PRIMARY_TIMEOUT_MS) {
-                    val buf = StringBuilder()
-                    personalizePrimaryModel.generateContentStream(prompt).collect { chunk ->
-                        val delta = chunk.text
-                        if (!delta.isNullOrEmpty()) buf.append(delta)
+            val rawOutput = if (personalApiKey.isNotBlank()) {
+                callAiStudioDirect(
+                    apiKey = personalApiKey,
+                    prompt = prompt,
+                    responseSchema = personalizeJsonSchema(),
+                    maxTokens = 2048
+                )
+            } else {
+                try {
+                    withTimeout(PRIMARY_TIMEOUT_MS) {
+                        val buf = StringBuilder()
+                        personalizePrimaryModel.generateContentStream(prompt).collect { chunk ->
+                            val delta = chunk.text
+                            if (!delta.isNullOrEmpty()) buf.append(delta)
+                        }
+                        buf.toString()
                     }
-                    buf.toString()
-                }
-            } catch (e: TimeoutCancellationException) {
-                currentCoroutineContext().ensureActive()
-                withTimeout(FALLBACK_TIMEOUT_MS) {
-                    val buf = StringBuilder()
-                    personalizeFallbackModel.generateContentStream(prompt).collect { chunk ->
-                        val delta = chunk.text
-                        if (!delta.isNullOrEmpty()) buf.append(delta)
+                } catch (e: TimeoutCancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    withTimeout(FALLBACK_TIMEOUT_MS) {
+                        val buf = StringBuilder()
+                        personalizeFallbackModel.generateContentStream(prompt).collect { chunk ->
+                            val delta = chunk.text
+                            if (!delta.isNullOrEmpty()) buf.append(delta)
+                        }
+                        buf.toString()
                     }
-                    buf.toString()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (!isTransientAiFailure(e)) throw e
-                withTimeout(FALLBACK_TIMEOUT_MS) {
-                    val buf = StringBuilder()
-                    personalizeFallbackModel.generateContentStream(prompt).collect { chunk ->
-                        val delta = chunk.text
-                        if (!delta.isNullOrEmpty()) buf.append(delta)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (!isTransientAiFailure(e)) throw e
+                    withTimeout(FALLBACK_TIMEOUT_MS) {
+                        val buf = StringBuilder()
+                        personalizeFallbackModel.generateContentStream(prompt).collect { chunk ->
+                            val delta = chunk.text
+                            if (!delta.isNullOrEmpty()) buf.append(delta)
+                        }
+                        buf.toString()
                     }
-                    buf.toString()
                 }
             }
+            val jsonRaw = stripMarkdownJsonFences(rawOutput)
 
             if (jsonRaw.isBlank()) {
                 return Result.failure(IllegalStateException("Modelul AI a returnat un răspuns gol."))
@@ -408,7 +661,7 @@ class GeminiAiService {
             Log.e(TAG, "Gemini personalization failed", e)
             val rawMsg = e.localizedMessage.orEmpty()
             val friendly = if ("app check" in rawMsg.lowercase()) {
-                Exception("Gemini AI cere verificare App Check (activă doar în AI Studio). Poți folosi „Preset local inteligent” mai jos pentru ajustare instantă offline.")
+                Exception("Pentru Gemini AI pe telefon, adaugă cheia ta personală Google AI Studio în Setări → Sistem & Cloud, sau autorizează token-ul App Check în Firebase Console.")
             } else {
                 e
             }

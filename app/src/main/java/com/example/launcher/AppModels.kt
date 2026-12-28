@@ -126,6 +126,7 @@ data class VitroExtrasState(
     val oneHandMode: Boolean = false,
     val showGlassPill: Boolean = true,
     val hapticsEnabled: Boolean = true,
-    val autoDriveBluetooth: Boolean = false
+    val autoDriveBluetooth: Boolean = false,
+    val personalGeminiApiKey: String = ""
 )
 

@@ -154,6 +154,12 @@ class LauncherViewModel(
     private val _aiPersonalizationError = MutableStateFlow<String?>(null)
     val aiPersonalizationError: StateFlow<String?> = _aiPersonalizationError.asStateFlow()
 
+    private val _keyVerificationLoading = MutableStateFlow(false)
+    val keyVerificationLoading: StateFlow<Boolean> = _keyVerificationLoading.asStateFlow()
+
+    private val _keyVerificationMessage = MutableStateFlow<Pair<Boolean, String>?>(null)
+    val keyVerificationMessage: StateFlow<Pair<Boolean, String>?> = _keyVerificationMessage.asStateFlow()
+
     val extrasState: StateFlow<VitroExtrasState> = extrasStore.extrasFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), VitroExtrasState())
 
@@ -819,7 +825,8 @@ class LauncherViewModel(
                 visibleApps = visible,
                 hourOfDay = hour,
                 batteryPercent = _deviceStatus.value.batteryPercent,
-                activeNotificationCount = liveNotifications.value.size
+                activeNotificationCount = liveNotifications.value.size,
+                personalApiKey = extrasState.value.personalGeminiApiKey
             )
             result.onSuccess { organized ->
                 cloudRepo.saveSmartInsight(
@@ -872,7 +879,8 @@ class LauncherViewModel(
                 userPreferenceText = preferenceText,
                 hourOfDay = hour,
                 batteryPercent = _deviceStatus.value.batteryPercent,
-                currentSettings = effectiveSettings()
+                currentSettings = effectiveSettings(),
+                personalApiKey = extrasState.value.personalGeminiApiKey
             ).onSuccess { proposal ->
                 _aiPersonalizationProposal.value = proposal
             }.onFailure { err ->
@@ -975,6 +983,44 @@ class LauncherViewModel(
             "Presetul local a fost aplicat!"
         } else {
             "Setările propuse de Gemini AI au fost aplicate!"
+        }
+    }
+
+    fun setPersonalGeminiApiKey(apiKey: String) {
+        val clean = apiKey.trim()
+        viewModelScope.launch {
+            extrasStore.setPersonalGeminiApiKey(clean)
+            _aiError.value = null
+            _aiPersonalizationError.value = null
+            _keyVerificationMessage.value = if (clean.isBlank()) {
+                null
+            } else {
+                true to "Cheia personală a fost salvată local pe telefon."
+            }
+            _statusBanner.value = if (clean.isBlank()) {
+                "Cheia personală Gemini a fost ștearsă (mod Firebase App Check)."
+            } else {
+                "Cheia Gemini AI a fost salvată local!"
+            }
+        }
+    }
+
+    fun verifyAndSavePersonalGeminiApiKey(apiKey: String) {
+        if (_keyVerificationLoading.value) return
+        val clean = apiKey.trim()
+        _keyVerificationLoading.value = true
+        _keyVerificationMessage.value = null
+        viewModelScope.launch {
+            aiService.verifyPersonalApiKey(clean).onSuccess { okMsg ->
+                extrasStore.setPersonalGeminiApiKey(clean)
+                _aiError.value = null
+                _aiPersonalizationError.value = null
+                _keyVerificationMessage.value = true to okMsg
+                _statusBanner.value = "Cheie Gemini AI activă!"
+            }.onFailure { err ->
+                _keyVerificationMessage.value = false to (err.localizedMessage ?: "Cheia nu a putut fi verificată.")
+            }
+            _keyVerificationLoading.value = false
         }
     }
 

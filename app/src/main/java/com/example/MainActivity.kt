@@ -198,6 +198,9 @@ private fun VitroLauncherHost(
     val aiPersonalizing by vm.aiPersonalizing.collectAsStateWithLifecycle()
     val aiPersonalizationProposal by vm.aiPersonalizationProposal.collectAsStateWithLifecycle()
     val aiPersonalizationError by vm.aiPersonalizationError.collectAsStateWithLifecycle()
+    val keyVerificationLoading by vm.keyVerificationLoading.collectAsStateWithLifecycle()
+    val keyVerificationMessage by vm.keyVerificationMessage.collectAsStateWithLifecycle()
+    var settingsInitialTab by remember { mutableStateOf(0) }
 
     val settings = (settingsState as? UiState.Success)?.data ?: vm.effectiveSettings()
     val vault = (vaultState as? UiState.Success)?.data ?: vm.effectiveVault()
@@ -293,7 +296,10 @@ private fun VitroLauncherHost(
                         onOpenDrawer = { vm.openOverlay(ActiveOverlay.DRAWER) },
                         onOpenSearch = { vm.openOverlay(ActiveOverlay.SEARCH) },
                         onOpenVault = { vm.openOverlay(ActiveOverlay.VAULT) },
-                        onOpenSettings = { vm.openOverlay(ActiveOverlay.SETTINGS) },
+                        onOpenSettings = {
+                            settingsInitialTab = 0
+                            vm.openOverlay(ActiveOverlay.SETTINGS)
+                        },
                         onRefreshAi = vm::triggerGeminiOrganization,
                         onLocalSort = vm::runLocalSmartSort,
                         onSelectFocusProfile = vm::setFocusProfile,
@@ -337,7 +343,11 @@ private fun VitroLauncherHost(
                         onOpenFolder = { activeFolder = it },
                         onDeleteFolder = vm::deleteFolder,
                         onLaunchApp = safeLaunchApp,
-                        onAppLongClick = { contextMenuApp = it }
+                        onAppLongClick = { contextMenuApp = it },
+                        onOpenAiKeySettings = {
+                            settingsInitialTab = 3
+                            vm.openOverlay(ActiveOverlay.SETTINGS)
+                        }
                     )
 
                     ActiveOverlay.SEARCH -> GlobalSearchOverlay(
@@ -348,7 +358,10 @@ private fun VitroLauncherHost(
                         onClose = vm::closeOverlay,
                         onLaunchApp = safeLaunchApp,
                         onWebSearch = vm::openWebSearch,
-                        onOpenSettings = { vm.openOverlay(ActiveOverlay.SETTINGS) },
+                        onOpenSettings = {
+                            settingsInitialTab = 0
+                            vm.openOverlay(ActiveOverlay.SETTINGS)
+                        },
                         onOpenVault = { vm.openOverlay(ActiveOverlay.VAULT) },
                         onSecretVaultUnlock = vm::trySecretVaultUnlock
                     )
@@ -400,7 +413,10 @@ private fun VitroLauncherHost(
                         onBuildLocalPreset = vm::buildLocalPersonalizationPreset,
                         onApplyPersonalization = vm::applyPersonalization,
                         onDismissPersonalization = vm::dismissPersonalizationProposal,
-                        onClose = vm::closeOverlay,
+                        onClose = {
+                            settingsInitialTab = 0
+                            vm.closeOverlay()
+                        },
                         onUpdateSettings = vm::updateSettings,
                         onUpdateDailyTheme = vm::updateDailyTheme,
                         onUpdateGesture = vm::updateGesture,
@@ -414,7 +430,13 @@ private fun VitroLauncherHost(
                         onOpenUsageAccess = vm::openUsageSettings,
                         onSignOut = {
                             signOutGoogle(CredentialManager.create(context), scope)
-                        }
+                        },
+                        initialTab = settingsInitialTab,
+                        personalGeminiApiKey = extras.personalGeminiApiKey,
+                        keyVerificationLoading = keyVerificationLoading,
+                        keyVerificationMessage = keyVerificationMessage,
+                        onSavePersonalGeminiKey = vm::setPersonalGeminiApiKey,
+                        onVerifyPersonalGeminiKey = vm::verifyAndSavePersonalGeminiApiKey
                     )
                 }
             }
