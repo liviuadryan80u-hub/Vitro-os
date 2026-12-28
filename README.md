@@ -37,3 +37,15 @@ APK-ul rezultat va fi disponibil în:
 1. Instalează APK-ul (dacă este blocat, dezactivează temporar *Setări → Securitate și confidențialitate → Auto Blocker*, apoi reactivează-l).
 2. Setează ca launcher implicit: *Setări → Aplicații → Alege aplicațiile implicite → Aplicația pentru ecranul de pornire → **VitroOS***.
 3. Pentru notificări live și statistici de utilizare (Android 14+): *Setări → Aplicații → VitroOS → meniul ⋮ → Permite setările restricționate*, apoi activează-le din **VitroOS → Setări → Sistem & Cloud**.
+
+## Secrete GitHub Actions (APK complet funcțional)
+
+Pentru ca APK-ul compilat automat de workflow-ul **Build Android APK** să includă **Google Sign-In**, **Cloud Firestore** și **Gemini AI**, adaugă în GitHub (*Settings → Secrets and variables → Actions → New repository secret*):
+
+| Nume secret | De unde îl copiezi (editorul AI Studio) |
+| :--- | :--- |
+| `GOOGLE_SERVICES_JSON` | Întregul conținut din `app/google-services.json` (acceptă JSON simplu sau Base64) |
+| `DEBUG_KEYSTORE_BASE64` | Întregul conținut din `debug.keystore.base64` |
+
+După salvarea ambelor secrete, intră la **Actions → Build Android APK → Run workflow**. În pagina **Summary** a rulării vei vedea confirmarea că atât configurația Firebase, cât și cheia de semnare sunt valide și gata pentru instalare.
+
