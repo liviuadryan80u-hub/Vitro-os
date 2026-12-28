@@ -1,0 +1,485 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.data.DailyThemeConfig
+import com.example.data.SmartInsight
+import com.example.data.VitroDefaults
+import com.example.launcher.DeviceStatus
+import com.example.launcher.LiveNotificationItem
+import com.example.ui.theme.GlassSurface
+import com.example.ui.theme.LocalGlassConfig
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun GlassClockHeader(
+    todayTheme: DailyThemeConfig,
+    deviceStatus: DeviceStatus,
+    batterySaverGlass: Boolean,
+    onToggleBatterySaver: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalGlassConfig.current
+    var now by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Date()
+            delay(15_000L)
+        }
+    }
+    val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now) }
+    val dateText = remember(now) {
+        SimpleDateFormat("EEEE, d MMMM", Locale("ro", "RO")).format(now)
+            .replaceFirstChar { it.uppercase() }
+    }
+    val dayShort = VitroDefaults.dayLabelsRo[todayTheme.dayOfWeek] ?: "Astăzi"
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = timeText,
+                style = MaterialTheme.typography.displayLarge,
+                color = if (glass.isDarkGlass) Color.White else MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "$dateText • $dayShort",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (glass.isDarkGlass) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        GlassSurface(
+            modifier = Modifier
+                .clickable(onClick = onToggleBatterySaver)
+                .testTag("battery_saver_pill"),
+            shape = RoundedCornerShape(18.dp),
+            elevatedAlphaBoost = 0.06f
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (deviceStatus.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
+                        contentDescription = "Nivel baterie",
+                        tint = if (batterySaverGlass) MaterialTheme.colorScheme.tertiary else glass.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "${deviceStatus.batteryPercent}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (glass.isDarkGlass) Icons.Rounded.NightsStay else Icons.Rounded.WbSunny,
+                        contentDescription = null,
+                        tint = glass.accent,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = if (batterySaverGlass) "ECO" else "FLUID",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SmartWidgetStack(
+    insight: SmartInsight?,
+    aiLoading: Boolean,
+    aiError: String?,
+    notifications: List<LiveNotificationItem>,
+    hasNotificationAccess: Boolean,
+    deviceStatus: DeviceStatus,
+    onRefreshAi: () -> Unit,
+    onOpenNotificationApp: (String) -> Unit,
+    onGrantNotificationAccess: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalGlassConfig.current
+    var activeTab by remember { mutableStateOf(0) } // 0=AI Focus, 1=Notificări, 2=Sistem
+
+    GlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        elevatedAlphaBoost = 0.04f
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WidgetTabChip(
+                        selected = activeTab == 0,
+                        label = "Gemini AI",
+                        tag = "widget_tab_ai",
+                        onClick = { activeTab = 0 }
+                    )
+                    WidgetTabChip(
+                        selected = activeTab == 1,
+                        label = if (notifications.isNotEmpty()) "Live (${notifications.size})" else "Live",
+                        tag = "widget_tab_live",
+                        onClick = { activeTab = 1 }
+                    )
+                    WidgetTabChip(
+                        selected = activeTab == 2,
+                        label = "Sistem",
+                        tag = "widget_tab_system",
+                        onClick = { activeTab = 2 }
+                    )
+                }
+                IconButton(
+                    onClick = onRefreshAi,
+                    modifier = Modifier.testTag("widget_ai_refresh_button")
+                ) {
+                    if (aiLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = glass.accent
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Actualizează widget inteligent",
+                            tint = glass.accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            AnimatedContent(targetState = activeTab, label = "smart_widget_content") { tab ->
+                when (tab) {
+                    0 -> AiFocusWidgetBody(
+                        insight = insight,
+                        aiLoading = aiLoading,
+                        aiError = aiError,
+                        onRefreshAi = onRefreshAi
+                    )
+                    1 -> LiveNotificationsWidgetBody(
+                        notifications = notifications,
+                        hasAccess = hasNotificationAccess,
+                        onOpenApp = onOpenNotificationApp,
+                        onGrantAccess = onGrantNotificationAccess
+                    )
+                    else -> SystemPulseWidgetBody(deviceStatus = deviceStatus)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetTabChip(
+    selected: Boolean,
+    label: String,
+    tag: String,
+    onClick: () -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) glass.accent.copy(alpha = 0.24f)
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 7.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun AiFocusWidgetBody(
+    insight: SmartInsight?,
+    aiLoading: Boolean,
+    aiError: String?,
+    onRefreshAi: () -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onRefreshAi)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(glass.accent.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = glass.accent,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = when {
+                        aiLoading -> "Gemini AI analizează obiceiurile…"
+                        !aiError.isNullOrBlank() -> "Sincronizare AI indisponibilă"
+                        insight != null -> insight.headline
+                        else -> "Organizare inteligentă pregătită"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = when {
+                        !aiError.isNullOrBlank() -> aiError
+                        insight != null -> insight.summary
+                        else -> "Apasă pentru ca Gemini AI să grupeze aplicațiile și să personalizeze acest widget."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (!aiError.isNullOrBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (insight != null && aiError.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(glass.accent.copy(alpha = 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = glass.accent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = insight.focusTip,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveNotificationsWidgetBody(
+    notifications: List<LiveNotificationItem>,
+    hasAccess: Boolean,
+    onOpenApp: (String) -> Unit,
+    onGrantAccess: () -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    if (!hasAccess) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(glass.accent.copy(alpha = 0.12f))
+                .clickable(onClick = onGrantAccess)
+                .padding(12.dp)
+                .testTag("grant_notifications_cta"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.NotificationsActive,
+                contentDescription = null,
+                tint = glass.accent,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Activează notificările în timp real",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Afișează badge-uri și alerte push live direct pe widget.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        return
+    }
+    if (notifications.isEmpty()) {
+        Text(
+            text = "Totul este liniștit. Notificările noi vor apărea aici instant.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 8.dp)
+        )
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        notifications.take(2).forEach { notif ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                    .clickable { onOpenApp(notif.packageName) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(glass.accent)
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${notif.appName} • ${notif.title}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (notif.text.isNotBlank()) {
+                        Text(
+                            text = notif.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemPulseWidgetBody(deviceStatus: DeviceStatus) {
+    val glass = LocalGlassConfig.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Baterie & performanță",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "${deviceStatus.batteryPercent}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = glass.accent
+            )
+        }
+        LinearProgressIndicator(
+            progress = { deviceStatus.batteryPercent / 100f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(50)),
+            color = glass.accent,
+            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (deviceStatus.isDefaultLauncher) "Launcher: Activ" else "Launcher: Previzualizare",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = if (deviceStatus.hasUsageStatsAccess) "Statistici: ON" else "Statistici: Local",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

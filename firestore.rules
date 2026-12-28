@@ -1,0 +1,199 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidSettings(data, userId) {
+      return data.userId == userId &&
+        data.themeMode in ['ADAPTIVE', 'DAY', 'NIGHT'] &&
+        data.activeIconStyle in ['LIQUID_GLASS', 'FROSTED_MONO', 'VIVID_SQUIRCLE', 'MINIMAL_OUTLINE'] &&
+        (!('iconPackPackage' in data) || (data.iconPackPackage is string && data.iconPackPackage.size() <= 200)) &&
+        data.gridColumns is int && data.gridColumns >= 4 && data.gridColumns <= 5 &&
+        data.gridRows is int && data.gridRows >= 5 && data.gridRows <= 6 &&
+        data.iconScale is number && data.iconScale >= 0.8 && data.iconScale <= 1.25 &&
+        data.batterySaverGlass is bool &&
+        data.autoDailyTheme is bool &&
+        data.showNotificationBadges is bool &&
+        data.showSmartWidgets is bool &&
+        isStringList(data.dockPackages, 6) &&
+        isStringList(data.pinnedPackages, 30) &&
+        (!('customWallpaperUri' in data) || (data.customWallpaperUri is string && data.customWallpaperUri.size() <= 1000)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyTheme(data, userId) {
+      return data.userId == userId &&
+        data.dayOfWeek in ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 40 &&
+        data.accentHex is string && data.accentHex.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.glassOpacity is number && data.glassOpacity >= 0.1 && data.glassOpacity <= 0.9 &&
+        data.blurIntensity is int && data.blurIntensity >= 0 && data.blurIntensity <= 32 &&
+        data.backdropPreset in ['AUTO', 'AURORA_DAY', 'OBSIDIAN_NIGHT', 'CUSTOM'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGesture(data, userId) {
+      return data.userId == userId &&
+        data.trigger in ['SWIPE_UP', 'SWIPE_DOWN', 'DOUBLE_TAP', 'PINCH_IN', 'TWO_FINGER_SWIPE_UP'] &&
+        data.action in ['OPEN_DRAWER', 'GLOBAL_SEARCH', 'OPEN_VAULT', 'THEME_STUDIO', 'AI_ORGANIZE', 'TOGGLE_NIGHT', 'NONE'] &&
+        data.enabled is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFolder(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        isStringList(data.packages, 40) &&
+        data.source in ['MANUAL', 'GEMINI_AI'] &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVault(data, userId) {
+      return data.userId == userId &&
+        isStringList(data.hiddenPackages, 80) &&
+        isStringList(data.lockedPackages, 80) &&
+        data.requireBiometric is bool &&
+        data.autoLockSeconds is int && data.autoLockSeconds >= 0 && data.autoLockSeconds <= 600 &&
+        data.disguiseIcon is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSmartInsight(data, userId) {
+      return data.userId == userId &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 160 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600 &&
+        data.focusTip is string && data.focusTip.size() >= 1 && data.focusTip.size() <= 240 &&
+        isStringList(data.recommendedPackages, 12) &&
+        data.suggestedWidgetTitle is string && data.suggestedWidgetTitle.size() >= 1 && data.suggestedWidgetTitle.size() <= 80 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(settingId);
+      allow create: if isOwner(userId) && isValidId(settingId) &&
+        incoming().keys().hasAll(['userId', 'themeMode', 'activeIconStyle', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'dockPackages', 'pinnedPackages', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'themeMode', 'activeIconStyle', 'iconPackPackage', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'dockPackages', 'pinnedPackages', 'customWallpaperUri', 'createdAt', 'updatedAt']) &&
+        isValidSettings(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(settingId) &&
+        isValidSettings(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['themeMode', 'activeIconStyle', 'iconPackPackage', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'dockPackages', 'pinnedPackages', 'customWallpaperUri', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(settingId);
+    }
+
+    match /users/{userId}/dailyThemes/{dayId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(dayId);
+      allow create: if isOwner(userId) && isValidId(dayId) &&
+        incoming().keys().hasAll(['userId', 'dayOfWeek', 'title', 'accentHex', 'glassOpacity', 'blurIntensity', 'backdropPreset', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'dayOfWeek', 'title', 'accentHex', 'glassOpacity', 'blurIntensity', 'backdropPreset', 'createdAt', 'updatedAt']) &&
+        isValidDailyTheme(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(dayId) &&
+        isValidDailyTheme(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'title', 'accentHex', 'glassOpacity', 'blurIntensity', 'backdropPreset', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(dayId);
+    }
+
+    match /users/{userId}/gestures/{gestureId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(gestureId);
+      allow create: if isOwner(userId) && isValidId(gestureId) &&
+        incoming().keys().hasAll(['userId', 'trigger', 'action', 'enabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'trigger', 'action', 'enabled', 'createdAt', 'updatedAt']) &&
+        isValidGesture(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(gestureId) &&
+        isValidGesture(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['trigger', 'action', 'enabled', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(gestureId);
+    }
+
+    match /users/{userId}/folders/{folderId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(folderId);
+      allow create: if isOwner(userId) && isValidId(folderId) &&
+        incoming().keys().hasAll(['userId', 'name', 'packages', 'source', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'packages', 'source', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidFolder(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(folderId) &&
+        isValidFolder(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'packages', 'source', 'sortOrder', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(folderId);
+    }
+
+    match /users/{userId}/vault/{vaultId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(vaultId);
+      allow create: if isOwner(userId) && isValidId(vaultId) &&
+        incoming().keys().hasAll(['userId', 'hiddenPackages', 'lockedPackages', 'requireBiometric', 'autoLockSeconds', 'disguiseIcon', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'hiddenPackages', 'lockedPackages', 'requireBiometric', 'autoLockSeconds', 'disguiseIcon', 'createdAt', 'updatedAt']) &&
+        isValidVault(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(vaultId) &&
+        isValidVault(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['hiddenPackages', 'lockedPackages', 'requireBiometric', 'autoLockSeconds', 'disguiseIcon', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(vaultId);
+    }
+
+    match /users/{userId}/smartInsights/{insightId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(insightId);
+      allow create: if isOwner(userId) && isValidId(insightId) &&
+        incoming().keys().hasAll(['userId', 'headline', 'summary', 'focusTip', 'recommendedPackages', 'suggestedWidgetTitle', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'headline', 'summary', 'focusTip', 'recommendedPackages', 'suggestedWidgetTitle', 'createdAt', 'updatedAt']) &&
+        isValidSmartInsight(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(insightId) &&
+        isValidSmartInsight(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['headline', 'summary', 'focusTip', 'recommendedPackages', 'suggestedWidgetTitle', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(insightId);
+    }
+  }
+}

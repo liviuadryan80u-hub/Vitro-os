@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">VitroOS</string>
+    <string name="notification_listener_label">VitroOS Notificări Live</string>
+    <string name="tagline">Liquid Glass Launcher</string>
+    <string name="auth_subtitle">Experiență fluidă zi și noapte, organizare inteligentă cu Gemini AI și backup automat în cloud.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Deconectare</string>
+    <string name="search_placeholder">Caută aplicații, calculează (ex. 24*7) sau web…</string>
+    <string name="drawer_title">Aplicații</string>
+    <string name="vault_title">Seif Privat</string>
+    <string name="vault_subtitle">Protejat cu amprentă și recunoaștere facială</string>
+    <string name="vault_unlock_button">Deblochează cu biometrică</string>
+    <string name="settings_title">Personalizare VitroOS</string>
+    <string name="ai_organize_button">Optimizează cu Gemini AI</string>
+    <string name="set_default_launcher">Setează ca launcher implicit</string>
+    <string name="enable_notifications">Activează acces notificări live</string>
+    <string name="enable_usage_stats">Activează statistici de utilizare</string>
+</resources>

@@ -1,0 +1,98 @@
+package com.example.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+@Immutable
+data class GlassVisualConfig(
+    val isDarkGlass: Boolean = true,
+    val accent: Color = CyanGlow,
+    val glassOpacity: Float = 0.36f,
+    val blurIntensity: Int = 18,
+    val batterySaverGlass: Boolean = false,
+    val backdropPreset: String = "AUTO",
+    val customWallpaperUri: String = ""
+)
+
+val LocalGlassConfig = staticCompositionLocalOf { GlassVisualConfig() }
+
+private val VitroShapes = Shapes(
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(30.dp)
+)
+
+@Composable
+fun VitroOSTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    accentColor: Color = if (darkTheme) CyanGlow else CobaltGlacial,
+    glassOpacity: Float = if (darkTheme) 0.44f else 0.62f,
+    blurIntensity: Int = 18,
+    batterySaverGlass: Boolean = false,
+    backdropPreset: String = "AUTO",
+    customWallpaperUri: String = "",
+    content: @Composable () -> Unit
+) {
+    val colorScheme = if (darkTheme) {
+        darkColorScheme(
+            primary = accentColor,
+            onPrimary = ObsidianBg,
+            secondary = IndigoPrism,
+            onSecondary = NightTextPrimary,
+            tertiary = EmeraldPulse,
+            error = OpalCoral,
+            background = ObsidianBg,
+            onBackground = NightTextPrimary,
+            surface = ObsidianSurface,
+            onSurface = NightTextPrimary,
+            surfaceVariant = ObsidianSurfaceVariant,
+            onSurfaceVariant = NightTextSecondary,
+            outline = NightOutline
+        )
+    } else {
+        lightColorScheme(
+            primary = accentColor,
+            onPrimary = FrostSurface,
+            secondary = CyanCrystal,
+            onSecondary = FrostSurface,
+            tertiary = TealFresh,
+            error = CoralSoft,
+            background = FrostBg,
+            onBackground = DayTextPrimary,
+            surface = FrostSurface,
+            onSurface = DayTextPrimary,
+            surfaceVariant = FrostSurfaceVariant,
+            onSurfaceVariant = DayTextSecondary,
+            outline = DayOutline
+        )
+    }
+
+    val glassConfig = GlassVisualConfig(
+        isDarkGlass = darkTheme,
+        accent = accentColor,
+        glassOpacity = glassOpacity.coerceIn(0.14f, 0.88f),
+        blurIntensity = if (batterySaverGlass) 0 else blurIntensity.coerceIn(0, 28),
+        batterySaverGlass = batterySaverGlass,
+        backdropPreset = backdropPreset,
+        customWallpaperUri = customWallpaperUri
+    )
+
+    CompositionLocalProvider(LocalGlassConfig provides glassConfig) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = VitroTypography,
+            shapes = VitroShapes,
+            content = content
+        )
+    }
+}

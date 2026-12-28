@@ -1,0 +1,529 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Logout
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.BackdropPreset
+import com.example.data.DailyThemeConfig
+import com.example.data.GestureAction
+import com.example.data.GestureMapping
+import com.example.data.GestureTrigger
+import com.example.data.IconStyle
+import com.example.data.LauncherSettings
+import com.example.data.ThemeMode
+import com.example.data.VitroDefaults
+import com.example.launcher.DeviceStatus
+import com.example.launcher.IconPackInfo
+import com.example.ui.theme.GlassSurface
+import com.example.ui.theme.LiquidGlassBackdrop
+import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.parseHexColor
+
+private val accentChoices = listOf("#38BDF8", "#60A5FA", "#818CF8", "#34D399", "#FB7185", "#FBBF24", "#22D3EE")
+
+@Composable
+fun SettingsSheet(
+    settings: LauncherSettings,
+    dailyThemes: List<DailyThemeConfig>,
+    gestures: List<GestureMapping>,
+    iconPacks: List<IconPackInfo>,
+    deviceStatus: DeviceStatus,
+    userEmail: String,
+    onClose: () -> Unit,
+    onUpdateSettings: (LauncherSettings) -> Unit,
+    onUpdateDailyTheme: (DailyThemeConfig) -> Unit,
+    onUpdateGesture: (GestureMapping) -> Unit,
+    onBackupNow: () -> Unit,
+    onOpenDefaultLauncher: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    BackHandler(onBack = onClose)
+    val glass = LocalGlassConfig.current
+    var activeTab by remember { mutableStateOf(0) } // 0=Teme, 1=Iconite, 2=Gesturi, 3=Sistem
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onUpdateSettings(settings.copy(customWallpaperUri = uri.toString()))
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiquidGlassBackdrop(darkenForOverlay = true)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                IconButton(onClick = onClose, modifier = Modifier.testTag("settings_close_button")) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Închide setările")
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val tabs = listOf("Teme", "Iconițe", "Gesturi", "Sistem & Cloud")
+                items(tabs.indices.toList()) { idx ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (activeTab == idx) glass.accent.copy(alpha = 0.25f)
+                                else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+                            )
+                            .clickable { activeTab = idx }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("settings_tab_$idx")
+                    ) {
+                        Text(
+                            text = tabs[idx],
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (activeTab == idx) glass.accent else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                when (activeTab) {
+                    0 -> {
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Mod Liquid Glass", style = MaterialTheme.typography.titleMedium)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ThemeMode.entries.forEach { mode ->
+                                            val sel = settings.themeMode == mode.name
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(
+                                                        if (sel) glass.accent.copy(alpha = 0.28f)
+                                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                                                    )
+                                                    .clickable { onUpdateSettings(settings.copy(themeMode = mode.name)) }
+                                                    .padding(vertical = 10.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(mode.labelRo, style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                    }
+                                    SettingSwitchRow(
+                                        title = "Mod Economic (baterie redusă)",
+                                        subtitle = "Dezactivează blur-ul continuu și reflexia animată",
+                                        checked = settings.batterySaverGlass,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(batterySaverGlass = it)) }
+                                    )
+                                    SettingSwitchRow(
+                                        title = "Teme zilnice automate",
+                                        subtitle = "Schimbă automat paleta Liquid Glass Luni–Duminică",
+                                        checked = settings.autoDailyTheme,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(autoDailyTheme = it)) }
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            photoPicker.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Alege fundal din galerie (Photo Picker)")
+                                    }
+                                }
+                            }
+                        }
+
+                        items(dailyThemes, key = { it.dayOfWeek }) { day ->
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${VitroDefaults.dayLabelsRo[day.dayOfWeek] ?: day.dayOfWeek} • ${day.title}",
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(CircleShape)
+                                                .background(parseHexColor(day.accentHex))
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        accentChoices.forEach { hex ->
+                                            val chosen = day.accentHex.equals(hex, ignoreCase = true)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(if (chosen) 30.dp else 24.dp)
+                                                    .clip(CircleShape)
+                                                    .background(parseHexColor(hex))
+                                                    .clickable { onUpdateDailyTheme(day.copy(accentHex = hex)) }
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        BackdropPreset.entries.forEach { preset ->
+                                            val sel = day.backdropPreset == preset.name
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (sel) glass.accent.copy(alpha = 0.24f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                                                    .clickable { onUpdateDailyTheme(day.copy(backdropPreset = preset.name)) }
+                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(preset.labelRo, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    1 -> {
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("Stil iconițe integrate", style = MaterialTheme.typography.titleMedium)
+                                    IconStyle.entries.forEach { style ->
+                                        val sel = settings.activeIconStyle == style.name
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (sel) glass.accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                                .clickable { onUpdateSettings(settings.copy(activeIconStyle = style.name)) }
+                                                .padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(style.labelRo, style = MaterialTheme.typography.bodyLarge)
+                                            if (sel) Text("ACTIV", style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                                        }
+                                    }
+
+                                    Text("Dimensiune iconițe: ${(settings.iconScale * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+                                    Slider(
+                                        value = settings.iconScale.toFloat(),
+                                        onValueChange = { onUpdateSettings(settings.copy(iconScale = it.toDouble())) },
+                                        valueRange = 0.85f..1.20f
+                                    )
+
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(4L, 5L).forEach { cols ->
+                                            val sel = settings.gridColumns == cols
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(if (sel) glass.accent.copy(alpha = 0.25f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                                                    .clickable { onUpdateSettings(settings.copy(gridColumns = cols)) }
+                                                    .padding(vertical = 10.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("$cols coloane", style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Pachete de iconițe instalate (ADW/Nova)", style = MaterialTheme.typography.titleMedium)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (settings.iconPackPackage.isBlank()) glass.accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                            .clickable { onUpdateSettings(settings.copy(iconPackPackage = "")) }
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text("VitroOS Implicit", style = MaterialTheme.typography.bodyLarge)
+                                        if (settings.iconPackPackage.isBlank()) Text("ACTIV", style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                                    }
+                                    if (iconPacks.isEmpty()) {
+                                        Text(
+                                            text = "Instalează orice pachet ADW/Nova/Lawnchair pentru a-l activa aici instant.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        iconPacks.forEach { pack ->
+                                            val sel = settings.iconPackPackage == pack.packageName
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(if (sel) glass.accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                                    .clickable { onUpdateSettings(settings.copy(iconPackPackage = pack.packageName)) }
+                                                    .padding(12.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(pack.label, style = MaterialTheme.typography.bodyLarge)
+                                                if (sel) Text("ACTIV", style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    2 -> {
+                        items(gestures, key = { it.trigger }) { g ->
+                            val triggerEnum = GestureTrigger.fromRaw(g.trigger)
+                            val actionEnum = GestureAction.fromRaw(g.action)
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(triggerEnum.labelRo, style = MaterialTheme.typography.titleMedium)
+                                            Text(actionEnum.labelRo, style = MaterialTheme.typography.bodyMedium, color = glass.accent)
+                                        }
+                                        Switch(
+                                            checked = g.enabled,
+                                            onCheckedChange = { onUpdateGesture(g.copy(enabled = it)) }
+                                        )
+                                    }
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        items(GestureAction.entries) { act ->
+                                            val sel = g.action == act.name
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (sel) glass.accent.copy(alpha = 0.25f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                                                    .clickable { onUpdateGesture(g.copy(action = act.name)) }
+                                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                            ) {
+                                                Text(act.labelRo, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Widgeturi & Notificări", style = MaterialTheme.typography.titleMedium)
+                                    SettingSwitchRow(
+                                        title = "Widgeturi inteligente pe Home",
+                                        subtitle = "Afișează AI Focus, Notificări Live și Stare Sistem",
+                                        checked = settings.showSmartWidgets,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(showSmartWidgets = it)) }
+                                    )
+                                    SettingSwitchRow(
+                                        title = "Badge-uri notificări pe iconițe",
+                                        subtitle = "Afișează numărul alertelor necitite în timp real",
+                                        checked = settings.showNotificationBadges,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(showNotificationBadges = it)) }
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Permisiuni sistem Android", style = MaterialTheme.typography.titleMedium)
+                                    PermissionActionRow(
+                                        icon = Icons.Rounded.Home,
+                                        title = stringResource(R.string.set_default_launcher),
+                                        active = deviceStatus.isDefaultLauncher,
+                                        onClick = onOpenDefaultLauncher
+                                    )
+                                    PermissionActionRow(
+                                        icon = Icons.Rounded.NotificationsActive,
+                                        title = stringResource(R.string.enable_notifications),
+                                        active = deviceStatus.hasNotificationAccess,
+                                        onClick = onOpenNotificationAccess
+                                    )
+                                    PermissionActionRow(
+                                        icon = Icons.Rounded.QueryStats,
+                                        title = stringResource(R.string.enable_usage_stats),
+                                        active = deviceStatus.hasUsageStatsAccess,
+                                        onClick = onOpenUsageAccess
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.CloudDone, contentDescription = null, tint = glass.accent)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column {
+                                            Text("Backup Cloud Firestore", style = MaterialTheme.typography.titleMedium)
+                                            Text(userEmail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    Button(
+                                        onClick = onBackupNow,
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
+                                        modifier = Modifier.fillMaxWidth().testTag("backup_now_button")
+                                    ) {
+                                        Text("Sincronizează acum în cloud", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    OutlinedButton(
+                                        onClick = onSignOut,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth().testTag("sign_out_button")
+                                    ) {
+                                        Icon(Icons.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.sign_out))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun PermissionActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = glass.accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(
+            text = if (active) "ACTIV" else "SETEAZĂ",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) MaterialTheme.colorScheme.tertiary else glass.accent
+        )
+    }
+}

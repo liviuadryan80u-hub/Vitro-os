@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "LauncherSettings": {
+      "title": "LauncherSettings",
+      "description": "User launcher preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "themeMode": { "type": "string", "enum": ["ADAPTIVE", "DAY", "NIGHT"] },
+        "activeIconStyle": { "type": "string", "enum": ["LIQUID_GLASS", "FROSTED_MONO", "VIVID_SQUIRCLE", "MINIMAL_OUTLINE"] },
+        "iconPackPackage": { "type": "string", "description": "Selected third-party icon pack package or empty string" },
+        "gridColumns": { "type": "integer" },
+        "gridRows": { "type": "integer" },
+        "iconScale": { "type": "number" },
+        "batterySaverGlass": { "type": "boolean" },
+        "autoDailyTheme": { "type": "boolean" },
+        "showNotificationBadges": { "type": "boolean" },
+        "showSmartWidgets": { "type": "boolean" },
+        "dockPackages": { "type": "array" },
+        "pinnedPackages": { "type": "array" },
+        "customWallpaperUri": { "type": "string", "description": "Optional Photo Picker URI string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "themeMode", "activeIconStyle", "gridColumns", "gridRows", "iconScale", "batterySaverGlass", "autoDailyTheme", "showNotificationBadges", "showSmartWidgets", "dockPackages", "pinnedPackages", "createdAt", "updatedAt"]
+    },
+    "DailyThemeConfig": {
+      "title": "DailyThemeConfig",
+      "description": "Per-day customizable liquid glass theme preset.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dayOfWeek": { "type": "string", "enum": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] },
+        "title": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "glassOpacity": { "type": "number" },
+        "blurIntensity": { "type": "integer" },
+        "backdropPreset": { "type": "string", "enum": ["AUTO", "AURORA_DAY", "OBSIDIAN_NIGHT", "CUSTOM"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dayOfWeek", "title", "accentHex", "glassOpacity", "blurIntensity", "backdropPreset", "createdAt", "updatedAt"]
+    },
+    "GestureMapping": {
+      "title": "GestureMapping",
+      "description": "Configurable launcher gesture to action mapping.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "trigger": { "type": "string", "enum": ["SWIPE_UP", "SWIPE_DOWN", "DOUBLE_TAP", "PINCH_IN", "TWO_FINGER_SWIPE_UP"] },
+        "action": { "type": "string", "enum": ["OPEN_DRAWER", "GLOBAL_SEARCH", "OPEN_VAULT", "THEME_STUDIO", "AI_ORGANIZE", "TOGGLE_NIGHT", "NONE"] },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "trigger", "action", "enabled", "createdAt", "updatedAt"]
+    },
+    "AppFolder": {
+      "title": "AppFolder",
+      "description": "Manual or Gemini AI generated smart folder grouping.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "packages": { "type": "array" },
+        "source": { "type": "string", "enum": ["MANUAL", "GEMINI_AI"] },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "packages", "source", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "VaultConfig": {
+      "title": "VaultConfig",
+      "description": "Hidden and locked app package lists (no biometric data stored).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "hiddenPackages": { "type": "array" },
+        "lockedPackages": { "type": "array" },
+        "requireBiometric": { "type": "boolean" },
+        "autoLockSeconds": { "type": "integer" },
+        "disguiseIcon": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "hiddenPackages", "lockedPackages", "requireBiometric", "autoLockSeconds", "disguiseIcon", "createdAt", "updatedAt"]
+    },
+    "SmartInsight": {
+      "title": "SmartInsight",
+      "description": "Latest Gemini AI habit insight and smart widget recommendation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "headline": { "type": "string" },
+        "summary": { "type": "string" },
+        "focusTip": { "type": "string" },
+        "recommendedPackages": { "type": "array" },
+        "suggestedWidgetTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "headline", "summary", "focusTip", "recommendedPackages", "suggestedWidgetTitle", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "LauncherSettings" },
+      "description": "Per-user launcher preferences backup."
+    },
+    "/users/{userId}/dailyThemes/{dayId}": {
+      "schema": { "$ref": "DailyThemeConfig" },
+      "description": "Per-user 7-day customizable glass theme presets."
+    },
+    "/users/{userId}/gestures/{gestureId}": {
+      "schema": { "$ref": "GestureMapping" },
+      "description": "Per-user gesture-to-action mappings."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "AppFolder" },
+      "description": "Per-user smart and manual app folders."
+    },
+    "/users/{userId}/vault/{vaultId}": {
+      "schema": { "$ref": "VaultConfig" },
+      "description": "Per-user hidden/locked package metadata and security options."
+    },
+    "/users/{userId}/smartInsights/{insightId}": {
+      "schema": { "$ref": "SmartInsight" },
+      "description": "Per-user Gemini AI insights powering smart widgets."
+    }
+  }
+}

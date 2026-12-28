@@ -1,0 +1,6 @@
+{
+  "name": "VitroOS",
+  "description": "Liquid Glass adaptive day/night Android launcher with Gemini AI smart app sorting, interactive notification widgets, icon packs, gestures, biometric vault, and Google cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
