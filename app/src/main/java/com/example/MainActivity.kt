@@ -319,6 +319,12 @@ private fun VitroLauncherHost(
                         onWidgetRemoved = vm::removeNativeWidgetId,
                         onResizeWidget = vm::resizeNativeWidget,
                         onToggleWidgetHome = vm::toggleWidgetOnHome,
+                        onMoveHomeBlock = vm::moveHomeBlock,
+                        onResizeHomeBlock = vm::resizeHomeBlock,
+                        onCycleClockAlignment = vm::cycleClockAlignment,
+                        onAdjustGridColumns = vm::adjustHomeGridColumns,
+                        onAdjustRowsPageOne = vm::adjustHomeRowsPageOne,
+                        onResetHomeLayout = vm::resetHomeLayout,
                         onOpenFolder = { activeFolder = it },
                         onToggleBatterySaver = {
                             vm.updateSettings(settings.copy(batterySaverGlass = !settings.batterySaverGlass))

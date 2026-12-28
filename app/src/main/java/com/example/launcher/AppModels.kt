@@ -12,6 +12,8 @@ data class InstalledApp(
     val category: String,
     val icon: Drawable?,
     val iconBitmap: ImageBitmap? = null,
+    val foregroundBitmap: ImageBitmap? = null,
+    val monochromeBitmap: ImageBitmap? = null,
     val habitScore: Double = 0.0,
     val notificationCount: Int = 0
 )
@@ -107,6 +109,14 @@ data class CalendarEventItem(
     val allDay: Boolean
 )
 
+val DEFAULT_HOME_BLOCK_ORDER = listOf(
+    "CLOCK",
+    "SMART_WIDGET",
+    "NATIVE_WIDGETS",
+    "PINNED_FOLDERS",
+    "APP_GRID"
+)
+
 @Immutable
 data class VitroExtrasState(
     val focusProfile: FocusProfile = FocusProfile.ALL,
@@ -127,6 +137,10 @@ data class VitroExtrasState(
     val showGlassPill: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val autoDriveBluetooth: Boolean = false,
-    val personalGeminiApiKey: String = ""
+    val personalGeminiApiKey: String = "",
+    val homeBlockOrder: List<String> = DEFAULT_HOME_BLOCK_ORDER,
+    val homeBlockScales: Map<String, Float> = emptyMap(),
+    val clockAlignment: String = "START",
+    val homeRowsPageOne: Int = 2
 )
 

@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "VitroGeminiAi"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
-private val AI_STUDIO_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+private val AI_STUDIO_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash")
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -285,6 +285,50 @@ class GeminiAiService {
             .trim()
     }
 
+    @Volatile
+    private var discoveredAiStudioModels: List<String> = emptyList()
+
+    private fun discoverAiStudioModels(cleanKey: String): List<String> {
+        return try {
+            val req = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models")
+                .addHeader("x-goog-api-key", cleanKey)
+                .get()
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList()
+                val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("models") ?: return emptyList()
+                val all = buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val name = obj.optString("name").removePrefix("models/").trim()
+                        val methods = obj.optJSONArray("supportedGenerationMethods")
+                        var supportsGen = false
+                        if (methods != null) {
+                            for (j in 0 until methods.length()) {
+                                if (methods.optString(j) == "generateContent") {
+                                    supportsGen = true
+                                    break
+                                }
+                            }
+                        }
+                        if (supportsGen && name.startsWith("gemini-") && "embedding" !in name && "imagen" !in name && "veo" !in name) {
+                            add(name)
+                        }
+                    }
+                }
+                val sorted = all.sortedWith(
+                    compareByDescending<String> { "flash" in it }
+                        .thenByDescending { it }
+                )
+                discoveredAiStudioModels = sorted
+                sorted
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     private suspend fun callAiStudioDirect(
         apiKey: String,
         prompt: String,
@@ -294,8 +338,9 @@ class GeminiAiService {
         val cleanKey = apiKey.trim()
         var lastError: Exception? = null
         val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+        val initialList = (discoveredAiStudioModels + AI_STUDIO_MODELS).distinct()
 
-        for (modelName in AI_STUDIO_MODELS) {
+        suspend fun tryModel(modelName: String): String? {
             currentCoroutineContext().ensureActive()
             val generationConfigObj = JSONObject().apply {
                 put("maxOutputTokens", maxTokens)
@@ -337,7 +382,7 @@ class GeminiAiService {
                                 }
                             }
                         }
-                        if (out.isNotBlank()) return@withContext out
+                        if (out.isNotBlank()) return out
                         throw IllegalStateException("Modelul $modelName a returnat un răspuns gol.")
                     }
 
@@ -378,6 +423,15 @@ class GeminiAiService {
             } catch (e: IOException) {
                 throw IOException("Nu s-a putut contacta Google AI Studio. Verifică conexiunea la internet.", e)
             }
+            return null
+        }
+
+        for (modelName in initialList) {
+            tryModel(modelName)?.let { return@withContext it }
+        }
+        val liveModels = discoverAiStudioModels(cleanKey).filterNot { it in initialList }
+        for (modelName in liveModels.take(4)) {
+            tryModel(modelName)?.let { return@withContext it }
         }
         throw lastError ?: IllegalStateException("Nu s-a putut obține un răspuns de la Gemini API.")
     }

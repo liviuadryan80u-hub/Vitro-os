@@ -726,8 +726,8 @@ fun SettingsSheet(
                                         onCheckedChange = onToggleOneHandMode
                                     )
                                     SettingSwitchRow(
-                                        title = "Glass Pill live sus",
-                                        subtitle = "Pastilă animată pentru muzică, lanternă, încărcare și alerte",
+                                        title = "Glass Pill live sus (central)",
+                                        subtitle = "Pastilă compactă sus-centru care apare doar când ai notificări",
                                         checked = showGlassPill,
                                         onCheckedChange = onToggleShowGlassPill
                                     )
@@ -977,7 +977,7 @@ fun SettingsSheet(
                                         }
                                     }
                                     Text(
-                                        text = "VitroOS v1.4.1 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.4.2 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

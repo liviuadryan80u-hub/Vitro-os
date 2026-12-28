@@ -347,7 +347,15 @@ fun GlassFeedPage(
                                     .padding(6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                StyledAppIcon(app.icon, app.label, iconStyle, 44.dp, preRendered = app.iconBitmap)
+                                StyledAppIcon(
+                                    drawable = app.icon,
+                                    label = app.label,
+                                    iconStyle = iconStyle,
+                                    size = 44.dp,
+                                    preRendered = app.iconBitmap,
+                                    foregroundBitmap = app.foregroundBitmap,
+                                    monochromeBitmap = app.monochromeBitmap
+                                )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = app.label,

@@ -544,7 +544,15 @@ private fun CreateFolderDialog(
                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            StyledAppIcon(app.icon, app.label, iconStyle, 32.dp, preRendered = app.iconBitmap)
+                            StyledAppIcon(
+                                drawable = app.icon,
+                                label = app.label,
+                                iconStyle = iconStyle,
+                                size = 32.dp,
+                                preRendered = app.iconBitmap,
+                                foregroundBitmap = app.foregroundBitmap,
+                                monochromeBitmap = app.monochromeBitmap
+                            )
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = app.label,

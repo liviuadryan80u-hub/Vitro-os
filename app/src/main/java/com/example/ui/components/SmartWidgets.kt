@@ -61,6 +61,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+import androidx.compose.ui.unit.sp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassClockHeader(
@@ -69,6 +71,8 @@ fun GlassClockHeader(
     batterySaverGlass: Boolean,
     onToggleBatterySaver: () -> Unit,
     onClockLongClick: () -> Unit = {},
+    clockScale: Float = 1.0f,
+    clockAlignment: String = "START",
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
@@ -85,12 +89,27 @@ fun GlassClockHeader(
             .replaceFirstChar { it.uppercase() }
     }
     val dayShort = VitroDefaults.dayLabelsRo[todayTheme.dayOfWeek] ?: "Astăzi"
+    val scaledSp = (48f * clockScale).coerceIn(34f, 66f).sp
+    val textAlignHoriz = when (clockAlignment) {
+        "CENTER" -> Alignment.CenterHorizontally
+        "END" -> Alignment.End
+        else -> Alignment.Start
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        if (clockAlignment == "END") {
+            BatteryStatusBadge(
+                deviceStatus = deviceStatus,
+                batterySaverGlass = batterySaverGlass,
+                onToggleBatterySaver = onToggleBatterySaver
+            )
+            Spacer(Modifier.width(10.dp))
+        }
+
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -98,11 +117,16 @@ fun GlassClockHeader(
                 .combinedClickable(
                     onClick = {},
                     onLongClick = onClockLongClick
-                )
+                ),
+            horizontalAlignment = textAlignHoriz
         ) {
             Text(
                 text = timeText,
-                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontFeatureSettings = "tnum",
+                    fontSize = scaledSp,
+                    lineHeight = scaledSp * 1.06f
+                ),
                 color = if (glass.isDarkGlass) Color.White else MaterialTheme.colorScheme.onBackground
             )
             Text(
@@ -114,46 +138,63 @@ fun GlassClockHeader(
             )
         }
 
-        GlassSurface(
-            modifier = Modifier
-                .clickable(onClick = onToggleBatterySaver)
-                .testTag("battery_saver_pill"),
-            shape = RoundedCornerShape(18.dp),
-            elevatedAlphaBoost = 0.06f
+        if (clockAlignment != "END") {
+            Spacer(Modifier.width(10.dp))
+            BatteryStatusBadge(
+                deviceStatus = deviceStatus,
+                batterySaverGlass = batterySaverGlass,
+                onToggleBatterySaver = onToggleBatterySaver
+            )
+        }
+    }
+}
+
+@Composable
+private fun BatteryStatusBadge(
+    deviceStatus: DeviceStatus,
+    batterySaverGlass: Boolean,
+    onToggleBatterySaver: () -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    GlassSurface(
+        modifier = Modifier
+            .clickable(onClick = onToggleBatterySaver)
+            .testTag("battery_saver_pill"),
+        shape = RoundedCornerShape(18.dp),
+        elevatedAlphaBoost = 0.06f
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (deviceStatus.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
-                        contentDescription = "Nivel baterie",
-                        tint = if (batterySaverGlass) MaterialTheme.colorScheme.tertiary else glass.accent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "${deviceStatus.batteryPercent}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (glass.isDarkGlass) Icons.Rounded.NightsStay else Icons.Rounded.WbSunny,
-                        contentDescription = null,
-                        tint = glass.accent,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        text = if (batterySaverGlass) "ECO" else "FLUID",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (deviceStatus.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
+                    contentDescription = "Nivel baterie",
+                    tint = if (batterySaverGlass) MaterialTheme.colorScheme.tertiary else glass.accent,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "${deviceStatus.batteryPercent}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (glass.isDarkGlass) Icons.Rounded.NightsStay else Icons.Rounded.WbSunny,
+                    contentDescription = null,
+                    tint = glass.accent,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    text = if (batterySaverGlass) "ECO" else "FLUID",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -174,17 +215,19 @@ fun SmartWidgetStack(
     onLaunchApp: (InstalledApp) -> Unit,
     onOpenNotificationApp: (String) -> Unit,
     onGrantNotificationAccess: () -> Unit,
+    compactScale: Float = 1.0f,
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
     var activeTab by remember { mutableStateOf(0) } // 0=AI Focus, 1=Notificări, 2=Sistem
+    val innerPad = (12f * compactScale).coerceIn(8f, 18f).dp
 
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(24.dp),
         elevatedAlphaBoost = 0.04f
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(innerPad)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -231,7 +274,7 @@ fun SmartWidgetStack(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height((6f * compactScale).coerceIn(4f, 10f).dp))
 
             AnimatedContent(targetState = activeTab, label = "smart_widget_content") { tab ->
                 when (tab) {
@@ -372,7 +415,9 @@ private fun AiFocusWidgetBody(
                             label = app.label,
                             iconStyle = iconStyle,
                             size = 30.dp,
-                            preRendered = app.iconBitmap
+                            preRendered = app.iconBitmap,
+                            foregroundBitmap = app.foregroundBitmap,
+                            monochromeBitmap = app.monochromeBitmap
                         )
                     }
                 }

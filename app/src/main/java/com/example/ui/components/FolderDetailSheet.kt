@@ -263,7 +263,9 @@ fun FolderDetailSheet(
                                 label = app.label,
                                 iconStyle = iconStyle,
                                 size = 34.dp,
-                                preRendered = app.iconBitmap
+                                preRendered = app.iconBitmap,
+                                foregroundBitmap = app.foregroundBitmap,
+                                monochromeBitmap = app.monochromeBitmap
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(

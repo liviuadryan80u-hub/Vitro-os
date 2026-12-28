@@ -1024,6 +1024,73 @@ class LauncherViewModel(
         }
     }
 
+    fun moveHomeBlock(blockId: String, direction: Int, visibleBlockIds: List<String> = emptyList()) {
+        val current = extrasState.value.homeBlockOrder.toMutableList()
+        val idx = current.indexOf(blockId)
+        if (idx < 0) return
+        val step = if (direction < 0) -1 else 1
+        var target = idx + step
+        if (visibleBlockIds.isNotEmpty()) {
+            while (target in current.indices && current[target] !in visibleBlockIds) {
+                target += step
+            }
+        }
+        if (target !in current.indices || idx == target) return
+        val item = current.removeAt(idx)
+        current.add(target, item)
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch { extrasStore.setHomeBlockOrder(current) }
+    }
+
+    fun resizeHomeBlock(blockId: String, delta: Float) {
+        if (blockId == "APP_GRID") {
+            val current = effectiveSettings()
+            val nextScale = (current.iconScale + delta).coerceIn(0.75, 1.30)
+            updateSettings(current.copy(iconScale = nextScale))
+            HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+            return
+        }
+        val cur = extrasState.value.homeBlockScales[blockId] ?: 1.0f
+        val next = (cur + delta).coerceIn(0.75f, 1.30f)
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch { extrasStore.setHomeBlockScale(blockId, next) }
+    }
+
+    fun cycleClockAlignment() {
+        val next = when (extrasState.value.clockAlignment) {
+            "START" -> "CENTER"
+            "CENTER" -> "END"
+            else -> "START"
+        }
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch { extrasStore.setClockAlignment(next) }
+    }
+
+    fun adjustHomeGridColumns(delta: Int) {
+        val current = effectiveSettings()
+        val nextCols = (current.gridColumns + delta).coerceIn(3L, 6L)
+        if (nextCols != current.gridColumns) {
+            updateSettings(current.copy(gridColumns = nextCols))
+            HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        }
+    }
+
+    fun adjustHomeRowsPageOne(delta: Int) {
+        val next = (extrasState.value.homeRowsPageOne + delta).coerceIn(1, 4)
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch { extrasStore.setHomeRowsPageOne(next) }
+    }
+
+    fun resetHomeLayout() {
+        val current = effectiveSettings()
+        updateSettings(current.copy(iconScale = 1.0, gridColumns = 4L))
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.FOCUS)
+        viewModelScope.launch {
+            extrasStore.resetHomeLayout()
+            _statusBanner.value = "Aspectul Home a fost resetat la valorile optime."
+        }
+    }
+
     override fun onCleared() {
         autoLockJob?.cancel()
         super.onCleared()

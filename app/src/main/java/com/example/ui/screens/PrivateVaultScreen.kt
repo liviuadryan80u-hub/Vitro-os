@@ -379,7 +379,15 @@ fun PrivateVaultScreen(
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                StyledAppIcon(app.icon, app.label, iconStyle, 40.dp, preRendered = app.iconBitmap)
+                                StyledAppIcon(
+                                    drawable = app.icon,
+                                    label = app.label,
+                                    iconStyle = iconStyle,
+                                    size = 40.dp,
+                                    preRendered = app.iconBitmap,
+                                    foregroundBitmap = app.foregroundBitmap,
+                                    monochromeBitmap = app.monochromeBitmap
+                                )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(app.label, style = MaterialTheme.typography.titleMedium)

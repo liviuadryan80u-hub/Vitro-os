@@ -32,11 +32,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Search
@@ -49,6 +52,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,8 +79,10 @@ import com.example.launcher.MediaTrackState
 import com.example.launcher.UsageSummaryItem
 import com.example.launcher.VitroExtrasState
 import com.example.ui.components.AppIconItem
+import com.example.ui.components.EditableHomeBlockWrapper
 import com.example.ui.components.GlassClockHeader
 import com.example.ui.components.GlassPillBar
+import com.example.ui.components.HomeEditToolbar
 import com.example.ui.components.NativeAppWidgetCard
 import com.example.ui.components.SmartWidgetStack
 import com.example.ui.theme.GlassSurface
@@ -128,6 +134,12 @@ fun HomeScreen(
     onWidgetRemoved: (Int) -> Unit,
     onResizeWidget: (Int, Int) -> Unit = { _, _ -> },
     onToggleWidgetHome: (Int) -> Unit = {},
+    onMoveHomeBlock: (String, Int, List<String>) -> Unit = { _, _, _ -> },
+    onResizeHomeBlock: (String, Float) -> Unit = { _, _ -> },
+    onCycleClockAlignment: () -> Unit = {},
+    onAdjustGridColumns: (Int) -> Unit = {},
+    onAdjustRowsPageOne: (Int) -> Unit = {},
+    onResetHomeLayout: () -> Unit = {},
     onOpenFolder: (AppFolder) -> Unit,
     onToggleBatterySaver: () -> Unit,
     onGrantNotifications: () -> Unit,
@@ -138,8 +150,11 @@ fun HomeScreen(
     val glass = LocalGlassConfig.current
     val iconStyle = IconStyle.fromRaw(settings.activeIconStyle)
     val cols = settings.gridColumns.toInt().coerceIn(3, 6)
-    val iconSize = (54f * settings.iconScale.toFloat()).coerceIn(38f, 70f).dp
-    val appsPerPage = (cols * 3).coerceIn(9, 18)
+    val iconSize = (50f * settings.iconScale.toFloat()).coerceIn(36f, 68f).dp
+    val page1Count = (cols * extras.homeRowsPageOne).coerceIn(3, 24)
+    val restPageCount = (cols * 4).coerceIn(12, 24)
+
+    var editHomeMode by remember { mutableStateOf(false) }
 
     val focusFilteredApps = remember(visibleApps, extras.focusProfile) {
         if (extras.focusProfile == FocusProfile.ALL || extras.focusProfile.preferredKeywords.isEmpty()) {
@@ -159,9 +174,14 @@ fun HomeScreen(
         if (pinned.isNotEmpty()) pinned else focusFilteredApps.sortedByDescending { it.habitScore }.take(24)
     }
 
-    val homePages = remember(allHomeApps, appsPerPage) {
-        val chunks = allHomeApps.chunked(appsPerPage)
-        if (chunks.isEmpty()) listOf(emptyList()) else chunks
+    val homePages = remember(allHomeApps, page1Count, restPageCount) {
+        if (allHomeApps.isEmpty()) {
+            listOf(emptyList())
+        } else {
+            val first = allHomeApps.take(page1Count)
+            val remainder = allHomeApps.drop(page1Count).chunked(restPageCount)
+            listOf(first) + remainder
+        }
     }
 
     val pinnedFolders = remember(folders, extras.pinnedFolderIds) {
@@ -181,6 +201,24 @@ fun HomeScreen(
         if (docked.isNotEmpty()) docked.take(4) else focusFilteredApps.sortedByDescending { it.habitScore }.take(4)
     }
 
+    val visibleHomeBlocks = remember(
+        extras.homeBlockOrder,
+        settings.showSmartWidgets,
+        extras.nativeWidgetIdsOnHome,
+        pinnedFolders
+    ) {
+        extras.homeBlockOrder.filter { blockId ->
+            when (blockId) {
+                "CLOCK" -> true
+                "SMART_WIDGET" -> settings.showSmartWidgets
+                "NATIVE_WIDGETS" -> extras.nativeWidgetIdsOnHome.isNotEmpty()
+                "PINNED_FOLDERS" -> pinnedFolders.isNotEmpty()
+                "APP_GRID" -> true
+                else -> false
+            }
+        }
+    }
+
     val totalPagerPages = 1 + homePages.size // Page 0 = Glass Feed, Page 1+ = Home pages
     val pagerState = rememberPagerState(initialPage = 1, pageCount = { totalPagerPages })
 
@@ -194,7 +232,7 @@ fun HomeScreen(
                 indication = null,
                 onClick = {},
                 onDoubleClick = { onGesture(GestureTrigger.DOUBLE_TAP) },
-                onLongClick = onOpenSettings
+                onLongClick = { editHomeMode = !editHomeMode }
             )
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -221,8 +259,8 @@ fun HomeScreen(
                     }
                 }
             }
-            .pointerInput(pagerState.currentPage) {
-                if (pagerState.currentPage > 0) {
+            .pointerInput(pagerState.currentPage, editHomeMode) {
+                if (pagerState.currentPage > 0 && !editHomeMode) {
                     detectVerticalDragGestures(
                         onDragStart = { verticalDragAccum = 0f },
                         onDragEnd = {
@@ -244,48 +282,59 @@ fun HomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)
                 .widthIn(max = 640.dp)
                 .align(Alignment.TopCenter)
         ) {
-            // Top bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Top bar with centered, higher notification-only Glass Pill
+            Box(
+                modifier = Modifier.fillMaxWidth()
             ) {
-                if (!vaultDisguised) {
-                    GlassSurface(
-                        modifier = Modifier
-                            .clickable(onClick = onOpenVault)
-                            .testTag("home_vault_button"),
-                        shape = RoundedCornerShape(50),
-                        elevatedAlphaBoost = 0.04f
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                // Left: Seif or Focus Profile badge
+                Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                    if (!vaultDisguised) {
+                        GlassSurface(
+                            modifier = Modifier
+                                .clickable(onClick = onOpenVault)
+                                .testTag("home_vault_button"),
+                            shape = RoundedCornerShape(50),
+                            elevatedAlphaBoost = 0.04f
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Fingerprint,
-                                contentDescription = "Seif Privat",
-                                tint = glass.accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Fingerprint,
+                                    contentDescription = "Seif Privat",
+                                    tint = glass.accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "Seif",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    } else if (extras.focusProfile != FocusProfile.ALL) {
+                        GlassSurface(
+                            shape = RoundedCornerShape(50),
+                            tintColor = glass.accent.copy(alpha = 0.20f)
+                        ) {
                             Text(
-                                text = "Seif",
+                                text = extras.focusProfile.labelRo,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = glass.accent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
-                } else {
-                    Spacer(Modifier.width(48.dp))
                 }
 
-                // Dynamic Glass Pill or Active Focus Profile badge
-                if (extras.showGlassPill) {
+                // Dead-center top notification pill (appears ONLY when notifications exist)
+                if (extras.showGlassPill && notifications.isNotEmpty()) {
                     GlassPillBar(
                         mediaState = mediaState,
                         deviceStatus = deviceStatus,
@@ -294,35 +343,33 @@ fun HomeScreen(
                         onMediaPlayPause = onMediaPlayPause,
                         onMediaNext = onMediaNext,
                         onToggleTorch = onToggleTorch,
-                        modifier = Modifier.weight(1f, fill = false).padding(horizontal = 6.dp)
+                        onOpenNotificationApp = { pkg ->
+                            visibleApps.firstOrNull { it.packageName == pkg }?.let(onLaunchApp)
+                        },
+                        modifier = Modifier.align(Alignment.TopCenter)
                     )
-                } else if (extras.focusProfile != FocusProfile.ALL) {
-                    GlassSurface(
-                        shape = RoundedCornerShape(50),
-                        tintColor = glass.accent.copy(alpha = 0.20f)
-                    ) {
-                        Text(
-                            text = extras.focusProfile.labelRo,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = glass.accent,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Right: Edit Home layout toggle + Settings
+                Row(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     IconButton(
-                        onClick = onRefreshAi,
+                        onClick = { editHomeMode = !editHomeMode },
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.28f))
-                            .testTag("home_ai_button")
+                            .background(
+                                if (editHomeMode) glass.accent.copy(alpha = 0.30f)
+                                else MaterialTheme.colorScheme.surface.copy(alpha = 0.28f)
+                            )
+                            .testTag("home_edit_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Organizare Gemini AI",
+                            imageVector = if (editHomeMode) Icons.Rounded.Check else Icons.Rounded.DashboardCustomize,
+                            contentDescription = if (editHomeMode) "Termină editarea Home" else "Editează ecranul Home",
                             tint = glass.accent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                     IconButton(
@@ -336,10 +383,22 @@ fun HomeScreen(
                             imageVector = Icons.Rounded.Tune,
                             contentDescription = "Setări și teme",
                             tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
+            }
+
+            AnimatedVisibility(visible = editHomeMode && pagerState.currentPage > 0, enter = fadeIn(), exit = fadeOut()) {
+                HomeEditToolbar(
+                    gridColumns = cols,
+                    homeRowsPageOne = extras.homeRowsPageOne,
+                    onAdjustColumns = onAdjustGridColumns,
+                    onAdjustRows = onAdjustRowsPageOne,
+                    onResetLayout = onResetHomeLayout,
+                    onDone = { editHomeMode = false },
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             }
 
             AnimatedVisibility(visible = !statusBanner.isNullOrBlank(), enter = fadeIn(), exit = fadeOut()) {
@@ -347,7 +406,7 @@ fun HomeScreen(
                     GlassSurface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .padding(top = 6.dp)
                             .clickable(onClick = onDismissBanner),
                         shape = RoundedCornerShape(16.dp),
                         tintColor = glass.accent.copy(alpha = 0.22f)
@@ -356,7 +415,7 @@ fun HomeScreen(
                             text = statusBanner,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -411,139 +470,276 @@ fun HomeScreen(
                 } else {
                     val homeIdx = page - 1
                     val pageApps = homePages.getOrElse(homeIdx) { emptyList() }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 10.dp)
-                    ) {
-                        val pageTitle = extras.pageTitles[homeIdx].orEmpty()
-                        if (pageTitle.isNotBlank()) {
-                            Text(
-                                text = pageTitle,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = glass.accent,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                            )
-                        }
-                        if (extras.oneHandMode && homeIdx == 0) {
-                            Spacer(Modifier.height(64.dp))
-                        }
-                        if (homeIdx == 0) {
-                            GlassClockHeader(
-                                todayTheme = todayTheme,
-                                deviceStatus = deviceStatus,
-                                batterySaverGlass = settings.batterySaverGlass,
-                                onToggleBatterySaver = onToggleBatterySaver,
-                                onClockLongClick = onOpenVault
-                            )
 
-                            if (extras.nativeWidgetIdsOnHome.isNotEmpty()) {
-                                Spacer(Modifier.height(10.dp))
-                                NativeAppWidgetCard(
-                                    widgetIds = extras.nativeWidgetIdsOnHome,
-                                    onWidgetAdded = onWidgetAdded,
-                                    onWidgetRemoved = onWidgetRemoved,
-                                    widgetHeights = extras.nativeWidgetHeights,
-                                    homeWidgetIds = extras.nativeWidgetIdsOnHome,
-                                    onResizeWidget = onResizeWidget,
-                                    onTogglePinHome = onToggleWidgetHome,
-                                    showHeader = false
+                    if (homeIdx == 0) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = 4.dp, bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val pageTitle = extras.pageTitles[0].orEmpty()
+                            if (pageTitle.isNotBlank()) {
+                                Text(
+                                    text = pageTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = glass.accent,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
                                 )
                             }
-
-                            if (settings.showSmartWidgets) {
-                                Spacer(Modifier.height(12.dp))
-                                SmartWidgetStack(
-                                    insight = insight,
-                                    recommendedApps = recommendedApps,
-                                    iconStyle = iconStyle,
-                                    aiLoading = aiLoading,
-                                    aiError = aiError,
-                                    notifications = notifications,
-                                    hasNotificationAccess = deviceStatus.hasNotificationAccess,
-                                    deviceStatus = deviceStatus,
-                                    onRefreshAi = onRefreshAi,
-                                    onLocalSort = onLocalSort,
-                                    onLaunchApp = onLaunchApp,
-                                    onOpenNotificationApp = { pkg ->
-                                        visibleApps.firstOrNull { it.packageName == pkg }?.let(onLaunchApp)
-                                    },
-                                    onGrantNotificationAccess = onGrantNotifications
-                                )
+                            if (extras.oneHandMode) {
+                                Spacer(Modifier.height(52.dp))
                             }
 
-                            if (pinnedFolders.isNotEmpty()) {
-                                Spacer(Modifier.height(10.dp))
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(pinnedFolders, key = { it.id }) { folder ->
-                                        val folderTint = extras.folderAccentHexes[folder.id]
-                                            ?.let { parseHexColor(it) } ?: glass.accent
-                                        GlassSurface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .clickable { onOpenFolder(folder) }
+                            visibleHomeBlocks.forEachIndexed { bIdx, blockId ->
+                                val canMoveUp = bIdx > 0
+                                val canMoveDown = bIdx < visibleHomeBlocks.lastIndex
+                                when (blockId) {
+                                    "CLOCK" -> {
+                                        val clockScale = extras.homeBlockScales["CLOCK"] ?: 1.0f
+                                        EditableHomeBlockWrapper(
+                                            title = "Ceas",
+                                            editMode = editHomeMode,
+                                            canMoveUp = canMoveUp,
+                                            canMoveDown = canMoveDown,
+                                            scalePercent = (clockScale * 100).toInt(),
+                                            alignmentValue = extras.clockAlignment,
+                                            onMoveUp = { onMoveHomeBlock("CLOCK", -1, visibleHomeBlocks) },
+                                            onMoveDown = { onMoveHomeBlock("CLOCK", +1, visibleHomeBlocks) },
+                                            onResizeMinus = { onResizeHomeBlock("CLOCK", -0.08f) },
+                                            onResizePlus = { onResizeHomeBlock("CLOCK", +0.08f) },
+                                            onCycleAlignment = onCycleClockAlignment
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Folder,
-                                                    contentDescription = null,
-                                                    tint = folderTint,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(
-                                                    text = folder.name,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                            GlassClockHeader(
+                                                todayTheme = todayTheme,
+                                                deviceStatus = deviceStatus,
+                                                batterySaverGlass = settings.batterySaverGlass,
+                                                onToggleBatterySaver = onToggleBatterySaver,
+                                                onClockLongClick = onOpenVault,
+                                                clockScale = clockScale,
+                                                clockAlignment = extras.clockAlignment
+                                            )
+                                        }
+                                    }
+
+                                    "SMART_WIDGET" -> {
+                                        val widgetScale = extras.homeBlockScales["SMART_WIDGET"] ?: 1.0f
+                                        EditableHomeBlockWrapper(
+                                            title = "Widget AI",
+                                            editMode = editHomeMode,
+                                            canMoveUp = canMoveUp,
+                                            canMoveDown = canMoveDown,
+                                            scalePercent = (widgetScale * 100).toInt(),
+                                            onMoveUp = { onMoveHomeBlock("SMART_WIDGET", -1, visibleHomeBlocks) },
+                                            onMoveDown = { onMoveHomeBlock("SMART_WIDGET", +1, visibleHomeBlocks) },
+                                            onResizeMinus = { onResizeHomeBlock("SMART_WIDGET", -0.08f) },
+                                            onResizePlus = { onResizeHomeBlock("SMART_WIDGET", +0.08f) }
+                                        ) {
+                                            SmartWidgetStack(
+                                                insight = insight,
+                                                recommendedApps = recommendedApps,
+                                                iconStyle = iconStyle,
+                                                aiLoading = aiLoading,
+                                                aiError = aiError,
+                                                notifications = notifications,
+                                                hasNotificationAccess = deviceStatus.hasNotificationAccess,
+                                                deviceStatus = deviceStatus,
+                                                onRefreshAi = onRefreshAi,
+                                                onLocalSort = onLocalSort,
+                                                onLaunchApp = onLaunchApp,
+                                                onOpenNotificationApp = { pkg ->
+                                                    visibleApps.firstOrNull { it.packageName == pkg }?.let(onLaunchApp)
+                                                },
+                                                onGrantNotificationAccess = onGrantNotifications,
+                                                compactScale = widgetScale
+                                            )
+                                        }
+                                    }
+
+                                    "NATIVE_WIDGETS" -> {
+                                        val firstWidgetId = extras.nativeWidgetIdsOnHome.firstOrNull()
+                                        EditableHomeBlockWrapper(
+                                            title = "Widgeturi Android",
+                                            editMode = editHomeMode,
+                                            canMoveUp = canMoveUp,
+                                            canMoveDown = canMoveDown,
+                                            scalePercent = firstWidgetId?.let { extras.nativeWidgetHeights[it] ?: 140 },
+                                            onMoveUp = { onMoveHomeBlock("NATIVE_WIDGETS", -1, visibleHomeBlocks) },
+                                            onMoveDown = { onMoveHomeBlock("NATIVE_WIDGETS", +1, visibleHomeBlocks) },
+                                            onResizeMinus = firstWidgetId?.let { { onResizeWidget(it, -24) } },
+                                            onResizePlus = firstWidgetId?.let { { onResizeWidget(it, +24) } }
+                                        ) {
+                                            NativeAppWidgetCard(
+                                                widgetIds = extras.nativeWidgetIdsOnHome,
+                                                onWidgetAdded = onWidgetAdded,
+                                                onWidgetRemoved = onWidgetRemoved,
+                                                widgetHeights = extras.nativeWidgetHeights,
+                                                homeWidgetIds = extras.nativeWidgetIdsOnHome,
+                                                onResizeWidget = onResizeWidget,
+                                                onTogglePinHome = onToggleWidgetHome,
+                                                showHeader = editHomeMode
+                                            )
+                                        }
+                                    }
+
+                                    "PINNED_FOLDERS" -> {
+                                        EditableHomeBlockWrapper(
+                                            title = "Foldere Home",
+                                            editMode = editHomeMode,
+                                            canMoveUp = canMoveUp,
+                                            canMoveDown = canMoveDown,
+                                            onMoveUp = { onMoveHomeBlock("PINNED_FOLDERS", -1, visibleHomeBlocks) },
+                                            onMoveDown = { onMoveHomeBlock("PINNED_FOLDERS", +1, visibleHomeBlocks) }
+                                        ) {
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                items(pinnedFolders, key = { it.id }) { folder ->
+                                                    val folderTint = extras.folderAccentHexes[folder.id]
+                                                        ?.let { parseHexColor(it) } ?: glass.accent
+                                                    GlassSurface(
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .clickable { onOpenFolder(folder) }
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Folder,
+                                                                contentDescription = null,
+                                                                tint = folderTint,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text(
+                                                                text = folder.name,
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    "APP_GRID" -> {
+                                        EditableHomeBlockWrapper(
+                                            title = "Aplicații",
+                                            editMode = editHomeMode,
+                                            canMoveUp = canMoveUp,
+                                            canMoveDown = canMoveDown,
+                                            scalePercent = (settings.iconScale * 100).toInt(),
+                                            onMoveUp = { onMoveHomeBlock("APP_GRID", -1, visibleHomeBlocks) },
+                                            onMoveDown = { onMoveHomeBlock("APP_GRID", +1, visibleHomeBlocks) },
+                                            onResizeMinus = { onResizeHomeBlock("APP_GRID", -0.08f) },
+                                            onResizePlus = { onResizeHomeBlock("APP_GRID", +0.08f) }
+                                        ) {
+                                            if (pageApps.isEmpty()) {
+                                                GlassSurface(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    shape = RoundedCornerShape(20.dp)
+                                                ) {
+                                                    Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            text = "Aplicațiile instalate vor apărea aici imediat ce se finalizează indexarea.",
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            } else {
+                                                Column(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    pageApps.chunked(cols).forEach { rowApps ->
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            rowApps.forEach { app ->
+                                                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                                                                    AppIconItem(
+                                                                        app = app,
+                                                                        iconStyle = iconStyle,
+                                                                        iconSize = iconSize,
+                                                                        showLabel = settings.showHomeLabels,
+                                                                        showBadge = settings.showNotificationBadges,
+                                                                        locked = app.packageName in lockedPackages,
+                                                                        onClick = {
+                                                                            if (editHomeMode) onAppLongClick(app)
+                                                                            else onLaunchApp(app)
+                                                                        },
+                                                                        onLongClick = { onAppLongClick(app) }
+                                                                    )
+                                                                }
+                                                            }
+                                                            repeat(cols - rowApps.size) {
+                                                                Spacer(Modifier.weight(1f))
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(12.dp))
                         }
-
-                        if (pageApps.isEmpty()) {
-                            GlassSurface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                shape = RoundedCornerShape(24.dp)
-                            ) {
-                                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "Aplicațiile instalate vor apărea aici imediat ce se finalizează indexarea.",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = 8.dp)
+                        ) {
+                            val pageTitle = extras.pageTitles[homeIdx].orEmpty()
+                            if (pageTitle.isNotBlank()) {
+                                Text(
+                                    text = pageTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = glass.accent,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                                )
                             }
-                        } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(cols),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                items(pageApps, key = { it.packageName }) { app ->
-                                    AppIconItem(
-                                        app = app,
-                                        iconStyle = iconStyle,
-                                        iconSize = iconSize,
-                                        showLabel = settings.showHomeLabels,
-                                        showBadge = settings.showNotificationBadges,
-                                        locked = app.packageName in lockedPackages,
-                                        onClick = { onLaunchApp(app) },
-                                        onLongClick = { onAppLongClick(app) }
-                                    )
+                            if (pageApps.isEmpty()) {
+                                GlassSurface(
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    shape = RoundedCornerShape(24.dp)
+                                ) {
+                                    Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "Fixează mai multe aplicații pe Home din Sertar.",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(cols),
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    items(pageApps, key = { it.packageName }) { app ->
+                                        AppIconItem(
+                                            app = app,
+                                            iconStyle = iconStyle,
+                                            iconSize = iconSize,
+                                            showLabel = settings.showHomeLabels,
+                                            showBadge = settings.showNotificationBadges,
+                                            locked = app.packageName in lockedPackages,
+                                            onClick = {
+                                                if (editHomeMode) onAppLongClick(app)
+                                                else onLaunchApp(app)
+                                            },
+                                            onLongClick = { onAppLongClick(app) }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -555,7 +751,7 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -587,7 +783,7 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -615,13 +811,13 @@ fun HomeScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
             }
 
             // Floating Liquid Glass Dock
             GlassSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(26.dp),
                 elevatedAlphaBoost = 0.10f
             ) {
                 Row(

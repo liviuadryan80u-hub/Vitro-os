@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.launcher.CountdownEvent
+import com.example.launcher.DEFAULT_HOME_BLOCK_ORDER
 import com.example.launcher.FocusProfile
 import com.example.launcher.QuickNoteItem
 import com.example.launcher.VitroExtrasState
@@ -44,6 +45,10 @@ class LocalVitroExtrasStore(private val context: Context) {
     private val keyHapticsEnabled = booleanPreferencesKey("haptics_enabled")
     private val keyAutoDriveBluetooth = booleanPreferencesKey("auto_drive_bluetooth")
     private val keyPersonalGeminiApiKey = stringPreferencesKey("personal_gemini_api_key_local")
+    private val keyHomeBlockOrder = stringPreferencesKey("home_block_order_json")
+    private val keyHomeBlockScales = stringPreferencesKey("home_block_scales_json")
+    private val keyClockAlignment = stringPreferencesKey("clock_alignment")
+    private val keyHomeRowsPageOne = intPreferencesKey("home_rows_page_one")
 
     val extrasFlow: Flow<VitroExtrasState> = context.vitroExtrasDataStore.data.map { prefs ->
         VitroExtrasState(
@@ -65,7 +70,11 @@ class LocalVitroExtrasStore(private val context: Context) {
             showGlassPill = prefs[keyShowGlassPill] ?: true,
             hapticsEnabled = prefs[keyHapticsEnabled] ?: true,
             autoDriveBluetooth = prefs[keyAutoDriveBluetooth] ?: false,
-            personalGeminiApiKey = prefs[keyPersonalGeminiApiKey].orEmpty()
+            personalGeminiApiKey = prefs[keyPersonalGeminiApiKey].orEmpty(),
+            homeBlockOrder = normalizeHomeOrder(parseStringList(prefs[keyHomeBlockOrder].orEmpty())),
+            homeBlockScales = parseFloatMap(prefs[keyHomeBlockScales].orEmpty()),
+            clockAlignment = prefs[keyClockAlignment].orEmpty().ifBlank { "START" },
+            homeRowsPageOne = (prefs[keyHomeRowsPageOne] ?: 2).coerceIn(1, 4)
         )
     }
 
@@ -253,6 +262,64 @@ class LocalVitroExtrasStore(private val context: Context) {
             if (clean.isBlank()) prefs.remove(keyPersonalGeminiApiKey) else prefs[keyPersonalGeminiApiKey] = clean
         }
     }
+
+    suspend fun setHomeBlockOrder(order: List<String>) {
+        val normalized = normalizeHomeOrder(order)
+        context.vitroExtrasDataStore.edit { it[keyHomeBlockOrder] = JSONArray(normalized).toString() }
+    }
+
+    suspend fun setHomeBlockScale(blockId: String, scale: Float) {
+        val clamped = scale.coerceIn(0.75f, 1.30f)
+        context.vitroExtrasDataStore.edit { prefs ->
+            val map = parseFloatMap(prefs[keyHomeBlockScales].orEmpty()).toMutableMap()
+            map[blockId] = clamped
+            prefs[keyHomeBlockScales] = serializeFloatMap(map)
+        }
+    }
+
+    suspend fun setClockAlignment(alignment: String) {
+        val safe = if (alignment in listOf("START", "CENTER", "END")) alignment else "START"
+        context.vitroExtrasDataStore.edit { it[keyClockAlignment] = safe }
+    }
+
+    suspend fun setHomeRowsPageOne(rows: Int) {
+        context.vitroExtrasDataStore.edit { it[keyHomeRowsPageOne] = rows.coerceIn(1, 4) }
+    }
+
+    suspend fun resetHomeLayout() {
+        context.vitroExtrasDataStore.edit { prefs ->
+            prefs.remove(keyHomeBlockOrder)
+            prefs.remove(keyHomeBlockScales)
+            prefs.remove(keyClockAlignment)
+            prefs.remove(keyHomeRowsPageOne)
+        }
+    }
+
+    private fun normalizeHomeOrder(raw: List<String>): List<String> {
+        val valid = raw.filter { it in DEFAULT_HOME_BLOCK_ORDER }.distinct()
+        return (valid + DEFAULT_HOME_BLOCK_ORDER.filterNot { it in valid })
+    }
+
+    private fun parseFloatMap(raw: String): Map<String, Float> {
+        if (raw.isBlank()) return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<String, Float>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optDouble(k, 1.0).toFloat()
+                if (v in 0.5f..1.6f) result[k] = v
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeFloatMap(map: Map<String, Float>): String = JSONObject().apply {
+        map.forEach { (k, v) -> put(k, v.toDouble()) }
+    }.toString()
 
     private fun parseNotes(raw: String): List<QuickNoteItem> {
         if (raw.isBlank()) return emptyList()

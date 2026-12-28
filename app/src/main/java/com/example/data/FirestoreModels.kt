@@ -17,10 +17,10 @@ enum class ThemeMode(val labelRo: String) {
 }
 
 enum class IconStyle(val labelRo: String) {
-    LIQUID_GLASS("Liquid Glass"),
-    FROSTED_MONO("Frosted Mono"),
-    VIVID_SQUIRCLE("Vivid Squircle"),
-    MINIMAL_OUTLINE("Minimal Outline");
+    LIQUID_GLASS("Liquid Glass Color"),
+    FROSTED_MONO("Clear Glass (Mono)"),
+    VIVID_SQUIRCLE("Clasic (Default)"),
+    MINIMAL_OUTLINE("Contur Minimal");
 
     companion object {
         fun fromRaw(raw: String): IconStyle = entries.firstOrNull { it.name == raw } ?: LIQUID_GLASS

@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -63,35 +64,165 @@ class AppDiscoveryManager(private val context: Context) {
                     } catch (_: Exception) {
                         null
                     }
+                val rendered = icon?.extractGlassIcons(128)
                 InstalledApp(
                     packageName = pkg,
                     activityName = act,
                     label = label,
                     category = category,
                     icon = icon,
-                    iconBitmap = icon?.toBoundedImageBitmap(144)
+                    iconBitmap = rendered?.full,
+                    foregroundBitmap = rendered?.foreground,
+                    monochromeBitmap = rendered?.monochrome
                 )
             }
             .sortedBy { it.label.lowercase() }
     }
 
-    private fun Drawable.toBoundedImageBitmap(targetPx: Int): ImageBitmap? {
+    private data class GlassIconSet(
+        val full: ImageBitmap,
+        val foreground: ImageBitmap,
+        val monochrome: ImageBitmap
+    )
+
+    private fun Drawable.extractGlassIcons(targetPx: Int): GlassIconSet? {
         return try {
-            val bmp = if (this is BitmapDrawable && bitmap != null && !bitmap.isRecycled) {
-                bitmap
+            val fullBmp = renderDrawableBitmap(targetPx) ?: return null
+            val fgRaw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && this is AdaptiveIconDrawable) {
+                foreground?.renderAdaptiveLayerBitmap(targetPx) ?: stripEdgeWhiteBackground(fullBmp)
             } else {
-                val w = if (intrinsicWidth > 0) intrinsicWidth.coerceAtMost(targetPx) else targetPx
-                val h = if (intrinsicHeight > 0) intrinsicHeight.coerceAtMost(targetPx) else targetPx
-                val created = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(created)
-                setBounds(0, 0, canvas.width, canvas.height)
-                draw(canvas)
-                created
+                stripEdgeWhiteBackground(fullBmp)
             }
-            bmp.asImageBitmap()
+            val fgBmp = stripEdgeWhiteBackground(fgRaw)
+            val monoBmp = toFrostedMonochromeBitmap(fgBmp)
+            GlassIconSet(
+                full = fullBmp.asImageBitmap(),
+                foreground = fgBmp.asImageBitmap(),
+                monochrome = monoBmp.asImageBitmap()
+            )
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun Drawable.renderDrawableBitmap(targetPx: Int): Bitmap? {
+        return try {
+            if (this is BitmapDrawable && bitmap != null && !bitmap.isRecycled) {
+                if (bitmap.width <= targetPx && bitmap.height <= targetPx) {
+                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    Bitmap.createScaledBitmap(bitmap, targetPx, targetPx, true)
+                }
+            } else {
+                val created = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(created)
+                setBounds(0, 0, targetPx, targetPx)
+                draw(canvas)
+                created
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun Drawable.renderAdaptiveLayerBitmap(targetPx: Int): Bitmap? {
+        return try {
+            val created = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(created)
+            // Expand 108dp adaptive bounds slightly so the 72dp safe-zone logo fills the glass tile cleanly
+            val expand = (targetPx * 0.22f).toInt()
+            setBounds(-expand, -expand, targetPx + expand, targetPx + expand)
+            draw(canvas)
+            created
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun stripEdgeWhiteBackground(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        if (w < 8 || h < 8) return src
+        val pixels = IntArray(w * h)
+        src.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        fun isNearWhiteOpaque(c: Int): Boolean {
+            val a = (c ushr 24) and 0xFF
+            if (a < 230) return false
+            val r = (c ushr 16) and 0xFF
+            val g = (c ushr 8) and 0xFF
+            val b = c and 0xFF
+            val maxC = maxOf(r, g, b)
+            val minC = minOf(r, g, b)
+            return minC >= 228 && (maxC - minC) <= 24
+        }
+
+        val cornerIndices = intArrayOf(
+            0,
+            w - 1,
+            (h - 1) * w,
+            (h - 1) * w + (w - 1)
+        )
+        val whiteCorners = cornerIndices.count { isNearWhiteOpaque(pixels[it]) }
+        if (whiteCorners < 3) return src
+
+        val visited = BooleanArray(w * h)
+        val queue = IntArray(w * h)
+        var head = 0
+        var tail = 0
+
+        fun enqueue(idx: Int) {
+            if (!visited[idx] && isNearWhiteOpaque(pixels[idx])) {
+                visited[idx] = true
+                queue[tail++] = idx
+            }
+        }
+
+        for (x in 0 until w) {
+            enqueue(x)
+            enqueue((h - 1) * w + x)
+        }
+        for (y in 0 until h) {
+            enqueue(y * w)
+            enqueue(y * w + (w - 1))
+        }
+
+        while (head < tail) {
+            val cur = queue[head++]
+            pixels[cur] = 0x00000000
+            val x = cur % w
+            val y = cur / w
+            if (x > 0) enqueue(cur - 1)
+            if (x < w - 1) enqueue(cur + 1)
+            if (y > 0) enqueue(cur - w)
+            if (y < h - 1) enqueue(cur + w)
+        }
+
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun toFrostedMonochromeBitmap(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        val pixels = IntArray(w * h)
+        src.getPixels(pixels, 0, w, 0, 0, w, h)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            val a = (c ushr 24) and 0xFF
+            if (a < 8) {
+                pixels[i] = 0x00000000
+            } else {
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+                // Preserve subtle translucent depth across colorful petals like Clear Glass style
+                val outAlpha = (a * (0.58f + 0.36f * lum)).toInt().coerceIn(0, 245)
+                val shade = (232 + (23 * lum).toInt()).coerceIn(232, 255)
+                pixels[i] = (outAlpha shl 24) or (shade shl 16) or (shade shl 8) or shade
+            }
+        }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
     }
 
     suspend fun discoverIconPacks(): List<IconPackInfo> = withContext(Dispatchers.IO) {

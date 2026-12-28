@@ -362,7 +362,9 @@ fun GlobalSearchOverlay(
                                 label = app.label,
                                 iconStyle = iconStyle,
                                 size = 40.dp,
-                                preRendered = app.iconBitmap
+                                preRendered = app.iconBitmap,
+                                foregroundBitmap = app.foregroundBitmap,
+                                monochromeBitmap = app.monochromeBitmap
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {

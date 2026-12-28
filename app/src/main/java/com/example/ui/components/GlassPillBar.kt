@@ -13,19 +13,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.FlashlightOn
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,37 +45,30 @@ import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
 
 /**
- * Dynamic Island-inspired animated Liquid Glass Pill displayed at the top of Home
- * when media is playing, flashlight is active, phone is charging, or live alerts exist.
+ * Dynamic Island-inspired Liquid Glass Pill centered at the very top of Home.
+ * Visible ONLY when live notifications exist.
  */
 @Composable
 fun GlassPillBar(
-    mediaState: MediaTrackState,
-    deviceStatus: DeviceStatus,
+    @Suppress("UNUSED_PARAMETER") mediaState: MediaTrackState,
+    @Suppress("UNUSED_PARAMETER") deviceStatus: DeviceStatus,
     notifications: List<LiveNotificationItem>,
-    torchOn: Boolean,
-    onMediaPlayPause: () -> Unit,
-    onMediaNext: () -> Unit,
-    onToggleTorch: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") torchOn: Boolean,
+    @Suppress("UNUSED_PARAMETER") onMediaPlayPause: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onMediaNext: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onToggleTorch: () -> Unit,
+    onOpenNotificationApp: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val hasActivity = mediaState.hasActiveController || torchOn || deviceStatus.charging || notifications.isNotEmpty()
-    if (!hasActivity) return
+    if (notifications.isEmpty()) return
 
     val glass = LocalGlassConfig.current
     var expanded by remember { mutableStateOf(false) }
-
-    val primaryIcon = when {
-        torchOn -> Icons.Rounded.FlashlightOn
-        mediaState.hasActiveController -> Icons.Rounded.MusicNote
-        deviceStatus.charging -> Icons.Rounded.BatteryChargingFull
-        else -> Icons.Rounded.Notifications
-    }
-    val compactText = when {
-        torchOn -> "Lanternă pornită"
-        mediaState.hasActiveController -> mediaState.title
-        deviceStatus.charging -> "Încărcare ${deviceStatus.batteryPercent}%"
-        else -> "${notifications.size} alerte"
+    val latest = notifications.first()
+    val compactText = if (notifications.size == 1) {
+        "${latest.appName}: ${latest.title.ifBlank { latest.text }}"
+    } else {
+        "${notifications.size} notificări • ${latest.appName}"
     }
 
     AnimatedContent(
@@ -90,30 +80,37 @@ fun GlassPillBar(
         modifier = modifier
     ) { isExpanded ->
         GlassSurface(
-            shape = if (isExpanded) RoundedCornerShape(24.dp) else RoundedCornerShape(50),
-            elevatedAlphaBoost = 0.14f,
-            tintColor = glass.accent.copy(alpha = 0.22f),
+            shape = if (isExpanded) RoundedCornerShape(22.dp) else RoundedCornerShape(50),
+            elevatedAlphaBoost = 0.16f,
+            tintColor = glass.accent.copy(alpha = 0.24f),
             modifier = Modifier
+                .widthIn(max = if (isExpanded) 310.dp else 210.dp)
                 .clickable { expanded = !expanded }
                 .testTag("home_glass_pill")
         ) {
             if (!isExpanded) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
                             .background(glass.accent)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Icon(primaryIcon, contentDescription = null, tint = glass.accent, modifier = Modifier.size(14.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsActive,
+                        contentDescription = null,
+                        tint = glass.accent,
+                        modifier = Modifier.size(14.dp)
+                    )
                     Spacer(Modifier.width(5.dp))
                     Text(
                         text = compactText,
                         style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -124,43 +121,59 @@ fun GlassPillBar(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(primaryIcon, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(compactText, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (mediaState.hasActiveController) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                tint = glass.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "${notifications.size} notificări active",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = glass.accent
+                            )
+                        }
+                        IconButton(onClick = { expanded = false }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Restrânge notificările",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    notifications.take(3).forEach { item ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                                .clickable {
+                                    expanded = false
+                                    onOpenNotificationApp(item.packageName)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "${item.appName} • ${item.title}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (item.text.isNotBlank()) {
                                 Text(
-                                    text = mediaState.artist,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            } else if (notifications.isNotEmpty()) {
-                                val first = notifications.first()
-                                Text(
-                                    text = "${first.appName}: ${first.title}",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = item.text,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                        }
-                        if (mediaState.hasActiveController) {
-                            IconButton(onClick = onMediaPlayPause) {
-                                Icon(
-                                    imageVector = if (mediaState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = if (mediaState.isPlaying) "Pauză" else "Redare"
-                                )
-                            }
-                            IconButton(onClick = onMediaNext) {
-                                Icon(Icons.Rounded.SkipNext, contentDescription = "Piesa următoare")
-                            }
-                        } else if (torchOn) {
-                            IconButton(onClick = onToggleTorch) {
-                                Icon(Icons.Rounded.FlashlightOn, contentDescription = "Oprește lanterna", tint = glass.accent)
                             }
                         }
                     }
