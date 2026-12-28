@@ -66,12 +66,13 @@ test("Owner can create, read, list, and partially update settings", async () => 
   await assertSucceeds(ref.set(sampleSettings(ALICE_UID, past)));
   await assertSucceeds(ref.get());
   await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("settings").get());
-  await assertSucceeds(ref.update({ themeMode: "NIGHT", batterySaverGlass: true, updatedAt: new Date(Date.now() - 1000) }));
+  await assertSucceeds(ref.update({ themeMode: "NIGHT", batterySaverGlass: true, gridColumns: 6, iconScale: 1.25, showHomeLabels: false, showSearchBar: true, updatedAt: new Date(Date.now() - 1000) }));
 
-  // Reject ghost field & future timestamp & immutable createdAt mutation
+  // Reject ghost field & future timestamp & immutable createdAt mutation & invalid grid
   await assertFails(ref.update({ ghostField: true, updatedAt: new Date(Date.now() - 500) }));
   await assertFails(ref.update({ themeMode: "DAY", updatedAt: new Date(Date.now() + 60000) }));
   await assertFails(ref.update({ createdAt: new Date(Date.now() - 100), updatedAt: new Date(Date.now() - 100) }));
+  await assertFails(ref.update({ gridColumns: 2, updatedAt: new Date(Date.now() - 500) }));
   await assertFails(ref.update({ gridColumns: 99, updatedAt: new Date(Date.now() - 500) }));
 });
 
@@ -142,12 +143,35 @@ test("Owner can manage dailyThemes, gestures, folders, vault, and smartInsights"
   );
 
   await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("gestures").doc("PINCH_IN").set({
+      userId: ALICE_UID,
+      trigger: "PINCH_IN",
+      action: "LOCAL_SORT",
+      enabled: true,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("folders").doc("ai_work").set({
       userId: ALICE_UID,
       name: "Focus Work",
       packages: ["com.android.settings"],
       source: "GEMINI_AI",
       sortOrder: 1,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("folders").doc("local_social").set({
+      userId: ALICE_UID,
+      name: "Social & Chat",
+      packages: ["com.whatsapp"],
+      source: "LOCAL",
+      sortOrder: 2,
       createdAt: past,
       updatedAt: past,
     })

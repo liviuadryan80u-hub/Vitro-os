@@ -54,18 +54,29 @@ import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
 
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapHoriz
+import com.example.launcher.LiveNotificationItem
+import com.example.launcher.SearchEnhancer
+import androidx.compose.ui.platform.LocalContext
+
 @Composable
 fun GlobalSearchOverlay(
     visibleApps: List<InstalledApp>,
+    notifications: List<LiveNotificationItem> = emptyList(),
+    secretVaultCode: String = "",
     iconStyle: IconStyle,
     onClose: () -> Unit,
     onLaunchApp: (InstalledApp) -> Unit,
     onWebSearch: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenVault: () -> Unit
+    onOpenVault: () -> Unit,
+    onSecretVaultUnlock: (String) -> Boolean = { false }
 ) {
     BackHandler(onBack = onClose)
 
+    val context = LocalContext.current
     val glass = LocalGlassConfig.current
     var query by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -79,6 +90,31 @@ fun GlobalSearchOverlay(
 
     val mathResult by remember(query) {
         derivedStateOf { evaluateInlineMath(query) }
+    }
+
+    val conversionResult by remember(query) {
+        derivedStateOf { SearchEnhancer.convertInlineQuery(query) }
+    }
+
+    val settingMatches by remember(query) {
+        derivedStateOf { SearchEnhancer.matchSettings(query) }
+    }
+
+    val notificationMatches by remember(query, notifications) {
+        derivedStateOf {
+            val q = query.trim().lowercase()
+            if (q.length < 2) emptyList()
+            else notifications.filter {
+                it.title.lowercase().contains(q) || it.text.lowercase().contains(q) || it.appName.lowercase().contains(q)
+            }.take(4)
+        }
+    }
+
+    LaunchedEffect(query, secretVaultCode) {
+        if (secretVaultCode.isNotBlank() && query.trim() == secretVaultCode) {
+            query = ""
+            onSecretVaultUnlock(secretVaultCode)
+        }
     }
 
     val filteredApps by remember(query, visibleApps) {
@@ -158,6 +194,81 @@ fun GlobalSearchOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
+                conversionResult?.let { conv ->
+                    item(key = "conversion_result") {
+                        GlassSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            tintColor = glass.accent.copy(alpha = 0.20f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = glass.accent)
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text("${conv.inputLabel} = ${conv.outputText}", style = MaterialTheme.typography.titleMedium)
+                                    Text(conv.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (settingMatches.isNotEmpty()) {
+                    items(settingMatches, key = { "sys_${it.id}" }) { act ->
+                        GlassSurface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    SearchEnhancer.openSettingAction(context, act.action)
+                                    onClose()
+                                },
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.Settings, contentDescription = null, tint = glass.accent, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(act.title, style = MaterialTheme.typography.titleMedium)
+                                    Text(act.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (notificationMatches.isNotEmpty()) {
+                    items(notificationMatches, key = { "notif_${it.key}" }) { n ->
+                        GlassSurface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    visibleApps.firstOrNull { it.packageName == n.packageName }?.let(onLaunchApp)
+                                },
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.Notifications, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${n.appName} • ${n.title}", style = MaterialTheme.typography.labelLarge)
+                                    if (n.text.isNotBlank()) {
+                                        Text(n.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (!mathResult.isNullOrBlank()) {
                     item(key = "math_result") {
                         GlassSurface(
@@ -250,7 +361,8 @@ fun GlobalSearchOverlay(
                                 drawable = app.icon,
                                 label = app.label,
                                 iconStyle = iconStyle,
-                                size = 40.dp
+                                size = 40.dp,
+                                preRendered = app.iconBitmap
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -265,6 +377,35 @@ fun GlobalSearchOverlay(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            if (app.notificationCount > 0) {
+                                GlassSurface(
+                                    shape = RoundedCornerShape(50),
+                                    tintColor = MaterialTheme.colorScheme.error.copy(alpha = 0.24f)
+                                ) {
+                                    Text(
+                                        text = if (app.notificationCount > 9) "9+" else app.notificationCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (query.trim().isNotEmpty() && filteredApps.isEmpty()) {
+                    item(key = "no_matches") {
+                        GlassSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Text(
+                                text = "Nicio aplicație nu se potrivește cu „${query.trim()}”. Poți căuta direct pe web mai jos.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(14.dp)
+                            )
                         }
                     }
                 }

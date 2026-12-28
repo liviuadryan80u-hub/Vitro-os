@@ -135,9 +135,9 @@ class VitroCloudRepository(private val db: FirebaseFirestore) {
             val ref = userRoot(uid).collection("settings").document("profile")
             path = ref.path
             val exists = ref.get().await().exists()
-            val safeCols = settings.gridColumns.coerceIn(4L, 5L)
+            val safeCols = settings.gridColumns.coerceIn(3L, 6L)
             val safeRows = settings.gridRows.coerceIn(5L, 6L)
-            val safeScale = settings.iconScale.coerceIn(0.8, 1.25)
+            val safeScale = settings.iconScale.coerceIn(0.75, 1.30)
             val common = mapOf(
                 "themeMode" to ThemeMode.fromRaw(settings.themeMode).name,
                 "activeIconStyle" to IconStyle.fromRaw(settings.activeIconStyle).name,
@@ -149,6 +149,8 @@ class VitroCloudRepository(private val db: FirebaseFirestore) {
                 "autoDailyTheme" to settings.autoDailyTheme,
                 "showNotificationBadges" to settings.showNotificationBadges,
                 "showSmartWidgets" to settings.showSmartWidgets,
+                "showHomeLabels" to settings.showHomeLabels,
+                "showSearchBar" to settings.showSearchBar,
                 "dockPackages" to settings.dockPackages.take(6),
                 "pinnedPackages" to settings.pinnedPackages.take(30),
                 "customWallpaperUri" to settings.customWallpaperUri.take(1000),

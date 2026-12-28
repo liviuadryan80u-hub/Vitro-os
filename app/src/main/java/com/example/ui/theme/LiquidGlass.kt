@@ -77,21 +77,39 @@ fun LiquidGlassBackdrop(
         0.5f
     }
 
-    val blurModifier = if (darkenForOverlay && !glass.batterySaverGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.blur(radius = (glass.blurIntensity.coerceAtLeast(8) / 2).dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+    val blurModifier = if (darkenForOverlay && !glass.batterySaverGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && glass.blurIntensity > 0) {
+        Modifier.blur(radius = glass.blurIntensity.coerceIn(0, 32).dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
     } else {
         Modifier
     }
 
     val accent = glass.accent
+    val secondaryAura = if (glass.isDarkGlass) Color(0xFF818CF8) else Color(0xFF38BDF8)
     val scrimBase = if (glass.isDarkGlass) GlassScrimNight else GlassScrimDay
     val scrimAlpha = if (darkenForOverlay) {
         if (glass.isDarkGlass) 0.72f else 0.70f
     } else {
-        if (glass.isDarkGlass) 0.24f else 0.14f
+        if (glass.isDarkGlass) 0.22f else 0.12f
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val primaryColors = remember(accent, glass.isDarkGlass) {
+        listOf(
+            accent.copy(alpha = if (glass.isDarkGlass) 0.20f else 0.16f),
+            Color.Transparent
+        )
+    }
+    val secondaryColors = remember(secondaryAura, glass.isDarkGlass) {
+        listOf(
+            secondaryAura.copy(alpha = if (glass.isDarkGlass) 0.14f else 0.11f),
+            Color.Transparent
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(scrimBase)
+    ) {
         AsyncImage(
             model = model,
             contentDescription = null,
@@ -103,27 +121,39 @@ fun LiquidGlassBackdrop(
                 .then(blurModifier)
         )
 
-        // Subtle animated liquid refraction wash (cached geometry math, low GPU overhead)
+        // Dual animated liquid prism refraction wash (disabled automatically in ECO mode)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val center1 = Offset(
-                        x = size.width * (0.2f + 0.5f * shimmerFraction),
-                        y = size.height * (0.18f + 0.08f * shimmerFraction)
+                    val primaryCenter = Offset(
+                        x = size.width * (0.18f + 0.54f * shimmerFraction),
+                        y = size.height * (0.16f + 0.10f * shimmerFraction)
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(
-                                accent.copy(alpha = if (glass.isDarkGlass) 0.16f else 0.14f),
-                                Color.Transparent
-                            ),
-                            center = center1,
-                            radius = size.width * 0.85f
+                            colors = primaryColors,
+                            center = primaryCenter,
+                            radius = size.width * 0.88f
                         ),
-                        radius = size.width * 0.85f,
-                        center = center1
+                        radius = size.width * 0.88f,
+                        center = primaryCenter
                     )
+                    if (!glass.batterySaverGlass) {
+                        val secondaryCenter = Offset(
+                            x = size.width * (0.86f - 0.50f * shimmerFraction),
+                            y = size.height * (0.78f - 0.14f * shimmerFraction)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = secondaryColors,
+                                center = secondaryCenter,
+                                radius = size.width * 0.76f
+                            ),
+                            radius = size.width * 0.76f,
+                            center = secondaryCenter
+                        )
+                    }
                     drawRect(color = scrimBase.copy(alpha = scrimAlpha))
                 }
         )
@@ -144,7 +174,7 @@ fun GlassSurface(
 ) {
     val glass = LocalGlassConfig.current
     val baseFill = tintColor ?: if (glass.isDarkGlass) GlassFillNight else GlassFillDay
-    val effectiveAlpha = (glass.glassOpacity + elevatedAlphaBoost).coerceIn(0.16f, 0.90f)
+    val effectiveAlpha = (glass.glassOpacity + elevatedAlphaBoost).coerceIn(0.12f, 0.92f)
     val rimTop = if (glass.isDarkGlass) GlassRimDarkTop else GlassRimLightTop
     val rimBottom = if (glass.isDarkGlass) GlassRimDarkBottom else GlassRimLightBottom
 
@@ -152,17 +182,17 @@ fun GlassSurface(
         Brush.linearGradient(
             colors = listOf(
                 baseFill.copy(alpha = effectiveAlpha),
-                baseFill.copy(alpha = (effectiveAlpha - 0.10f).coerceAtLeast(0.12f)),
-                glass.accent.copy(alpha = if (glass.isDarkGlass) 0.09f else 0.07f)
+                baseFill.copy(alpha = (effectiveAlpha - 0.10f).coerceAtLeast(0.10f)),
+                glass.accent.copy(alpha = if (glass.isDarkGlass) 0.11f else 0.08f)
             )
         )
     }
 
-    val rimBrush = remember(rimTop, rimBottom, glass.accent) {
+    val rimBrush = remember(rimTop, rimBottom, glass.accent, glass.isDarkGlass) {
         Brush.linearGradient(
             colors = listOf(
-                rimTop,
-                glass.accent.copy(alpha = 0.24f),
+                rimTop.copy(alpha = if (glass.isDarkGlass) 0.62f else 0.90f),
+                glass.accent.copy(alpha = if (glass.isDarkGlass) 0.30f else 0.24f),
                 rimBottom
             )
         )

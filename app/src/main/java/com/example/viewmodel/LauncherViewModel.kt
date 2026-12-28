@@ -3,6 +3,7 @@ package com.example.viewmodel
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AiPersonalizationResult
 import com.example.data.AppFolder
 import com.example.data.DailyThemeConfig
 import com.example.data.FolderSource
@@ -10,22 +11,39 @@ import com.example.data.GeminiAiService
 import com.example.data.GestureAction
 import com.example.data.GestureMapping
 import com.example.data.GestureTrigger
+import com.example.data.IconStyle
 import com.example.data.LauncherSettings
 import com.example.data.LocalUsageStore
+import com.example.data.LocalVitroExtrasStore
 import com.example.data.SmartInsight
 import com.example.data.ThemeMode
 import com.example.data.VaultConfig
 import com.example.data.VitroCloudRepository
 import com.example.data.VitroDefaults
 import com.example.launcher.AppDiscoveryManager
+import com.example.launcher.BackupManager
 import com.example.launcher.BiometricAuthHelper
+import com.example.launcher.BluetoothDriveDetector
+import com.example.launcher.CalendarEventItem
+import com.example.launcher.CalendarReader
 import com.example.launcher.DeviceStatus
+import com.example.launcher.DynamicPaletteExtractor
+import com.example.launcher.FlashlightHelper
+import com.example.launcher.FocusProfile
+import com.example.launcher.HapticHelper
 import com.example.launcher.IconPackInfo
 import com.example.launcher.InstalledApp
 import com.example.launcher.LiveNotificationItem
+import com.example.launcher.LocalSmartOrganizer
+import com.example.launcher.MediaControllerHelper
+import com.example.launcher.MediaTrackState
 import com.example.launcher.NotificationHub
+import com.example.launcher.UsageSummaryItem
+import com.example.launcher.UsageSummaryReader
+import com.example.launcher.VitroExtrasState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,9 +52,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 enum class ActiveOverlay {
@@ -52,7 +73,9 @@ class LauncherViewModel(
     private val cloudRepo: VitroCloudRepository,
     private val localUsage: LocalUsageStore,
     private val appManager: AppDiscoveryManager,
-    private val aiService: GeminiAiService
+    private val aiService: GeminiAiService,
+    private val extrasStore: LocalVitroExtrasStore = LocalVitroExtrasStore(appContext),
+    private val mediaHelper: MediaControllerHelper = MediaControllerHelper(appContext)
 ) : ViewModel() {
 
     private fun <T> safeCloudState(
@@ -110,47 +133,347 @@ class LauncherViewModel(
     private val _aiError = MutableStateFlow<String?>(null)
     val aiError: StateFlow<String?> = _aiError.asStateFlow()
 
-    private var loadedIconPack: String = "__init__"
+    private val _mediaState = MutableStateFlow(MediaTrackState())
+    val mediaState: StateFlow<MediaTrackState> = _mediaState.asStateFlow()
+
+    private val _torchOn = MutableStateFlow(FlashlightHelper.isTorchOn())
+    val torchOn: StateFlow<Boolean> = _torchOn.asStateFlow()
+
+    private val _usageSummary = MutableStateFlow<List<UsageSummaryItem>>(emptyList())
+    val usageSummary: StateFlow<List<UsageSummaryItem>> = _usageSummary.asStateFlow()
+
+    private val _calendarEvents = MutableStateFlow<List<CalendarEventItem>>(emptyList())
+    val calendarEvents: StateFlow<List<CalendarEventItem>> = _calendarEvents.asStateFlow()
+
+    private val _aiPersonalizing = MutableStateFlow(false)
+    val aiPersonalizing: StateFlow<Boolean> = _aiPersonalizing.asStateFlow()
+
+    private val _aiPersonalizationProposal = MutableStateFlow<AiPersonalizationResult?>(null)
+    val aiPersonalizationProposal: StateFlow<AiPersonalizationResult?> = _aiPersonalizationProposal.asStateFlow()
+
+    private val _aiPersonalizationError = MutableStateFlow<String?>(null)
+    val aiPersonalizationError: StateFlow<String?> = _aiPersonalizationError.asStateFlow()
+
+    val extrasState: StateFlow<VitroExtrasState> = extrasStore.extrasFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), VitroExtrasState())
+
+    private var loadedIconPack: String = ""
+    private var hasInitialLoadStarted: Boolean = false
+    private var refreshJob: Job? = null
     private var autoLockJob: Job? = null
 
     val liveNotifications: StateFlow<List<LiveNotificationItem>> = NotificationHub.notifications
 
+    private val customLabelsFlow = extrasState
+        .map { it.customAppLabels }
+        .distinctUntilChanged()
+
     val enrichedApps: StateFlow<List<InstalledApp>> = combine(
         _rawApps,
         localUsage.statsFlow,
-        NotificationHub.badgeCounts
-    ) { apps, stats, badges ->
+        NotificationHub.badgeCounts,
+        customLabelsFlow
+    ) { apps, stats, badges, customLabels ->
         val usageMap = appManager.getSystemUsageMsMap()
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         apps.map { app ->
+            val displayLabel = customLabels[app.packageName]?.takeIf { it.isNotBlank() } ?: app.label
             app.copy(
+                label = displayLabel,
                 habitScore = localUsage.computeHabitScore(stats[app.packageName], usageMap[app.packageName] ?: 0L, hour),
                 notificationCount = badges[app.packageName] ?: 0
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     init {
         refreshSystemState()
         viewModelScope.launch {
             settingsState.collect { state ->
-                val packPkg = (state as? UiState.Success)?.data?.iconPackPackage.orEmpty()
-                if (packPkg != loadedIconPack) {
-                    loadedIconPack = packPkg
-                    _rawApps.value = appManager.loadInstalledApps(packPkg)
+                if (state is UiState.Success) {
+                    val packPkg = state.data?.iconPackPackage.orEmpty()
+                    if (hasInitialLoadStarted && packPkg != loadedIconPack) {
+                        loadedIconPack = packPkg
+                        _rawApps.value = appManager.loadInstalledApps(packPkg)
+                    }
                 }
             }
         }
     }
 
     fun refreshSystemState() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            hasInitialLoadStarted = true
             _deviceStatus.value = appManager.readDeviceStatus(BiometricAuthHelper.capabilityLabel(appContext))
             _iconPacks.value = appManager.discoverIconPacks()
             val packPkg = (settingsState.value as? UiState.Success)?.data?.iconPackPackage.orEmpty()
             loadedIconPack = packPkg
             _rawApps.value = appManager.loadInstalledApps(packPkg)
+            refreshMediaState()
+            refreshUsageAndCalendar()
         }
+    }
+
+    fun refreshInstalledAppsOnly() {
+        viewModelScope.launch {
+            val packPkg = (settingsState.value as? UiState.Success)?.data?.iconPackPackage.orEmpty()
+            _rawApps.value = appManager.loadInstalledApps(packPkg)
+        }
+    }
+
+    fun refreshMediaState() {
+        _mediaState.value = mediaHelper.readCurrentState()
+    }
+
+    fun mediaPlayPause() {
+        mediaHelper.togglePlayPause()
+        viewModelScope.launch {
+            delay(180L)
+            refreshMediaState()
+        }
+    }
+
+    fun mediaSkipPrev() {
+        mediaHelper.skipPrevious()
+        viewModelScope.launch {
+            delay(180L)
+            refreshMediaState()
+        }
+    }
+
+    fun mediaSkipNext() {
+        mediaHelper.skipNext()
+        viewModelScope.launch {
+            delay(180L)
+            refreshMediaState()
+        }
+    }
+
+    fun setFocusProfile(profile: FocusProfile) {
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.FOCUS)
+        viewModelScope.launch {
+            extrasStore.setFocusProfile(profile)
+            _statusBanner.value = "Mod Focus: ${profile.labelRo}"
+        }
+    }
+
+    fun toggleTorch() {
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        val newState = FlashlightHelper.toggle(appContext)
+        _torchOn.value = newState
+    }
+
+    fun openCamera() {
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        FlashlightHelper.openCamera(appContext)
+    }
+
+    fun refreshUsageAndCalendar() {
+        viewModelScope.launch {
+            val appsSnapshot = _rawApps.value
+            val (usage, events, drivingLikely) = withContext(Dispatchers.IO) {
+                Triple(
+                    UsageSummaryReader.readTodayTopApps(appContext, appsSnapshot),
+                    CalendarReader.readUpcomingEvents(appContext),
+                    BluetoothDriveDetector.isDrivingLikely(appContext)
+                )
+            }
+            _usageSummary.value = usage
+            _calendarEvents.value = events
+            if (extrasState.value.autoDriveBluetooth && drivingLikely && extrasState.value.focusProfile != FocusProfile.DRIVE) {
+                extrasStore.setFocusProfile(FocusProfile.DRIVE)
+                _statusBanner.value = "Mod Condus activat automat (Bluetooth / Mașină)."
+            }
+        }
+    }
+
+    fun addCountdown(title: String, days: Int) {
+        viewModelScope.launch { extrasStore.addCountdown(title, days) }
+    }
+
+    fun deleteCountdown(id: String) {
+        viewModelScope.launch { extrasStore.deleteCountdown(id) }
+    }
+
+    fun setCustomAppLabel(packageName: String, label: String) {
+        viewModelScope.launch {
+            extrasStore.setCustomAppLabel(packageName, label)
+            _statusBanner.value = if (label.isBlank()) "Numele aplicației a fost resetat." else "Aplicație redenumită în „${label.trim()}”."
+        }
+    }
+
+    fun setFolderAccentHex(folderId: String, hex: String) {
+        viewModelScope.launch { extrasStore.setFolderAccentHex(folderId, hex) }
+    }
+
+    fun setPageTitle(pageIndex: Int, title: String) {
+        viewModelScope.launch { extrasStore.setPageTitle(pageIndex, title) }
+    }
+
+    fun resizeNativeWidget(widgetId: Int, deltaDp: Int) {
+        viewModelScope.launch { extrasStore.resizeNativeWidget(widgetId, deltaDp) }
+    }
+
+    fun toggleWidgetOnHome(widgetId: Int) {
+        viewModelScope.launch {
+            val wasPinned = widgetId in extrasState.value.nativeWidgetIdsOnHome
+            extrasStore.toggleWidgetOnHome(widgetId)
+            _statusBanner.value = if (wasPinned) "Widget scos de pe Home." else "Widget fixat pe Home!"
+        }
+    }
+
+    fun setOneHandMode(enabled: Boolean) {
+        viewModelScope.launch { extrasStore.setOneHandMode(enabled) }
+    }
+
+    fun setShowGlassPill(enabled: Boolean) {
+        viewModelScope.launch { extrasStore.setShowGlassPill(enabled) }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { extrasStore.setHapticsEnabled(enabled) }
+        if (enabled) HapticHelper.pulse(appContext, true, HapticHelper.Style.LIGHT)
+    }
+
+    fun setAutoDriveBluetooth(enabled: Boolean) {
+        viewModelScope.launch {
+            extrasStore.setAutoDriveBluetooth(enabled)
+            if (enabled) refreshUsageAndCalendar()
+        }
+    }
+
+    fun addQuickNote(text: String) {
+        viewModelScope.launch { extrasStore.addNote(text) }
+    }
+
+    fun toggleQuickNote(noteId: String) {
+        viewModelScope.launch { extrasStore.toggleNote(noteId) }
+    }
+
+    fun deleteQuickNote(noteId: String) {
+        viewModelScope.launch { extrasStore.deleteNote(noteId) }
+    }
+
+    fun togglePinFolderToHome(folderId: String) {
+        viewModelScope.launch {
+            extrasStore.togglePinnedFolder(folderId)
+            val nowPinned = folderId !in extrasState.value.pinnedFolderIds
+            _statusBanner.value = if (nowPinned) "Folder fixat pe ecranul principal." else "Folder scos de pe Home."
+        }
+    }
+
+    fun addNativeWidgetId(widgetId: Int) {
+        viewModelScope.launch { extrasStore.addNativeWidgetId(widgetId) }
+    }
+
+    fun removeNativeWidgetId(widgetId: Int) {
+        viewModelScope.launch { extrasStore.removeNativeWidgetId(widgetId) }
+    }
+
+    fun setSecretVaultCode(code: String) {
+        viewModelScope.launch {
+            extrasStore.setSecretVaultCode(code)
+            _statusBanner.value = if (code.isBlank()) "Codul secret a fost eliminat." else "Codul secret al Seifului a fost salvat."
+        }
+    }
+
+    fun trySecretVaultUnlock(enteredCode: String): Boolean {
+        val saved = extrasState.value.secretVaultCode
+        if (saved.isBlank()) return false
+        return if (enteredCode.trim() == saved) {
+            viewModelScope.launch { extrasStore.resetFailedVaultAttempts() }
+            unlockVaultAndOpen()
+            true
+        } else {
+            viewModelScope.launch { extrasStore.incrementFailedVaultAttempts() }
+            false
+        }
+    }
+
+    fun pickAndApplyWallpaper(sourceUri: android.net.Uri) {
+        viewModelScope.launch {
+            val result = DynamicPaletteExtractor.copyWallpaperAndExtractHex(appContext, sourceUri)
+            if (result != null) {
+                val (localUri, hex) = result
+                val current = effectiveSettings()
+                updateSettings(current.copy(customWallpaperUri = localUri))
+                extrasStore.setDynamicPalette(extrasState.value.useDynamicWallpaperPalette, hex)
+                _statusBanner.value = "Fundal aplicat și paletă extrasă ($hex)."
+            } else {
+                _statusBanner.value = "Nu s-a putut încărca imaginea aleasă."
+            }
+        }
+    }
+
+    fun setDynamicPaletteEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            val existingHex = extrasState.value.dynamicAccentHex.ifBlank {
+                DynamicPaletteExtractor.extractSystemWallpaperHex(appContext).orEmpty()
+            }
+            extrasStore.setDynamicPalette(enabled, existingHex.ifBlank { null })
+            if (enabled && existingHex.isNotBlank()) {
+                _statusBanner.value = "Paletă dinamică activată ($existingHex)."
+            }
+        }
+    }
+
+    fun exportBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            BackupManager.exportToUri(
+                context = appContext,
+                uri = uri,
+                settings = effectiveSettings(),
+                dailyThemes = effectiveDailyThemes(),
+                gestures = effectiveGestures(),
+                extras = extrasState.value
+            ).onSuccess {
+                _statusBanner.value = "Backup JSON exportat cu succes!"
+            }.onFailure {
+                _statusBanner.value = "Eroare la exportul backup-ului JSON."
+            }
+        }
+    }
+
+    fun importBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            BackupManager.importFromUri(appContext, uri, effectiveSettings())
+                .onSuccess { payload ->
+                    payload.settings?.let { updateSettings(it) }
+                    payload.dailyThemes.forEach { updateDailyTheme(it) }
+                    payload.gestures.forEach { updateGesture(it) }
+                    extrasStore.setFocusProfile(payload.focusProfile)
+                    extrasStore.replaceNotes(payload.notes)
+                    extrasStore.setDynamicPalette(payload.useDynamicPalette, payload.dynamicAccentHex.ifBlank { null })
+                    _statusBanner.value = "Configurație restaurată din backup JSON!"
+                }
+                .onFailure {
+                    _statusBanner.value = "Fișier de backup invalid sau corupt."
+                }
+        }
+    }
+
+    fun movePinnedApp(packageName: String, delta: Int) {
+        val current = effectiveSettings()
+        val list = if (current.pinnedPackages.isNotEmpty()) {
+            current.pinnedPackages.toMutableList()
+        } else {
+            val hidden = effectiveVault().hiddenPackages.toSet()
+            enrichedApps.value.filter { it.packageName !in hidden }
+                .sortedByDescending { it.habitScore }
+                .take(24)
+                .map { it.packageName }
+                .toMutableList()
+        }
+        val idx = list.indexOf(packageName)
+        if (idx == -1) return
+        val target = (idx + delta).coerceIn(0, list.lastIndex)
+        if (target == idx) return
+        val item = list.removeAt(idx)
+        list.add(target, item)
+        updateSettings(current.copy(pinnedPackages = list))
     }
 
     fun effectiveSettings(): LauncherSettings =
@@ -192,6 +515,15 @@ class LauncherViewModel(
         (foldersState.value as? UiState.Success)?.data.orEmpty()
 
     fun openOverlay(overlay: ActiveOverlay) {
+        val style = when (overlay) {
+            ActiveOverlay.DRAWER -> HapticHelper.Style.DRAWER
+            ActiveOverlay.VAULT -> HapticHelper.Style.VAULT
+            ActiveOverlay.SEARCH, ActiveOverlay.SETTINGS -> HapticHelper.Style.LIGHT
+            ActiveOverlay.NONE -> null
+        }
+        if (style != null) {
+            HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, style)
+        }
         _activeOverlay.value = overlay
     }
 
@@ -260,6 +592,7 @@ class LauncherViewModel(
             GestureAction.OPEN_VAULT -> openOverlay(ActiveOverlay.VAULT)
             GestureAction.THEME_STUDIO -> openOverlay(ActiveOverlay.SETTINGS)
             GestureAction.AI_ORGANIZE -> triggerGeminiOrganization()
+            GestureAction.LOCAL_SORT -> runLocalSmartSort()
             GestureAction.TOGGLE_NIGHT -> toggleDayNightMode()
             GestureAction.NONE -> Unit
         }
@@ -392,9 +725,81 @@ class LauncherViewModel(
 
     fun deleteFolder(folderId: String) {
         viewModelScope.launch {
+            extrasStore.removePinnedFolder(folderId)
             cloudRepo.deleteFolder(folderId).onFailure {
                 _statusBanner.value = "Eroare la ștergerea folderului."
             }
+        }
+    }
+
+    fun updateFolder(folderId: String, newName: String, newPackages: List<String>) {
+        val existing = effectiveFolders().firstOrNull { it.id == folderId } ?: return
+        val cleanName = newName.trim().take(40)
+        if (cleanName.isBlank() || newPackages.isEmpty()) {
+            _statusBanner.value = "Folderul necesită nume și cel puțin o aplicație."
+            return
+        }
+        viewModelScope.launch {
+            cloudRepo.saveFolder(
+                folderId = folderId,
+                folder = existing.copy(
+                    name = cleanName,
+                    packages = newPackages.distinct().take(40)
+                )
+            ).onSuccess {
+                _statusBanner.value = "Folderul „$cleanName” a fost actualizat."
+            }.onFailure {
+                _statusBanner.value = "Eroare la actualizarea folderului."
+            }
+        }
+    }
+
+    fun createManualFolder(name: String, packages: List<String>) {
+        val cleanName = name.trim().take(40)
+        if (cleanName.isBlank() || packages.isEmpty()) {
+            _statusBanner.value = "Alege un nume și cel puțin o aplicație."
+            return
+        }
+        viewModelScope.launch {
+            val id = "manual_${System.currentTimeMillis()}"
+            val order = (effectiveFolders().maxOfOrNull { it.sortOrder } ?: -1L) + 1L
+            cloudRepo.saveFolder(
+                folderId = id,
+                folder = AppFolder(
+                    name = cleanName,
+                    packages = packages.distinct().take(40),
+                    source = FolderSource.MANUAL.name,
+                    sortOrder = order.coerceIn(0L, 100L)
+                )
+            ).onSuccess {
+                _statusBanner.value = "Folderul „$cleanName” a fost creat."
+            }.onFailure {
+                _statusBanner.value = "Eroare la salvarea folderului."
+            }
+        }
+    }
+
+    fun runLocalSmartSort() {
+        val hidden = effectiveVault().hiddenPackages.toSet()
+        val visible = enrichedApps.value.filter { it.packageName !in hidden }
+        if (visible.isEmpty()) {
+            _statusBanner.value = "Nu există aplicații vizibile pentru sortare."
+            return
+        }
+        _aiError.value = null
+        viewModelScope.launch {
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val result = LocalSmartOrganizer.organize(
+                visibleApps = visible,
+                hourOfDay = hour,
+                batteryPercent = _deviceStatus.value.batteryPercent,
+                activeNotificationCount = liveNotifications.value.size
+            )
+            cloudRepo.saveSmartInsight(result.insight)
+            result.folders.forEach { folder ->
+                cloudRepo.saveFolder(folder.id, folder)
+            }
+            _statusBanner.value = "Sortare locală gata: ${result.folders.size} foldere create!"
         }
     }
 
@@ -442,6 +847,134 @@ class LauncherViewModel(
                 _aiError.value = err.localizedMessage ?: "Analiza Gemini AI nu a putut fi finalizată."
             }
             _aiLoading.value = false
+        }
+    }
+
+    fun dismissPersonalizationProposal() {
+        _aiPersonalizationProposal.value = null
+        _aiPersonalizationError.value = null
+    }
+
+    fun requestAiPersonalization(preferenceText: String) {
+        if (_aiPersonalizing.value) return
+        val hidden = effectiveVault().hiddenPackages.toSet()
+        val visible = enrichedApps.value.filter { it.packageName !in hidden }
+        if (visible.isEmpty()) {
+            _aiPersonalizationError.value = "Așteaptă încărcarea aplicațiilor înainte de configurare."
+            return
+        }
+        _aiPersonalizing.value = true
+        _aiPersonalizationError.value = null
+        viewModelScope.launch {
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            aiService.suggestPersonalizedLauncher(
+                visibleApps = visible,
+                userPreferenceText = preferenceText,
+                hourOfDay = hour,
+                batteryPercent = _deviceStatus.value.batteryPercent,
+                currentSettings = effectiveSettings()
+            ).onSuccess { proposal ->
+                _aiPersonalizationProposal.value = proposal
+            }.onFailure { err ->
+                _aiPersonalizationError.value = err.localizedMessage ?: "Nu am putut genera propunerea AI."
+            }
+            _aiPersonalizing.value = false
+        }
+    }
+
+    fun buildLocalPersonalizationPreset(preferenceText: String) {
+        val hidden = effectiveVault().hiddenPackages.toSet()
+        val visible = enrichedApps.value.filter { it.packageName !in hidden }
+        val sorted = visible.sortedByDescending { it.habitScore }
+        val q = preferenceText.lowercase()
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+
+        val wantsMinimal = listOf("minimal", "simpl", "curat", "aerisit").any { it in q }
+        val wantsWork = listOf("munc", "work", "productiv", "birou", "job").any { it in q }
+        val wantsNight = listOf("noapt", "seara", "dark", "întunec", "intunec", "oled").any { it in q }
+        val wantsBig = listOf("mari", "mare", "vizibil", "clar").any { it in q }
+        val wantsBattery = listOf("bater", "eco", "autonom").any { it in q }
+
+        val themeMode = when {
+            wantsNight || hour >= 20 || hour < 6 -> ThemeMode.NIGHT.name
+            listOf("lumin", "zi", "deschis", "day").any { it in q } -> ThemeMode.DAY.name
+            else -> ThemeMode.ADAPTIVE.name
+        }
+        val iconStyle = when {
+            wantsMinimal -> IconStyle.FROSTED_MONO.name
+            wantsNight -> IconStyle.MINIMAL_OUTLINE.name
+            wantsWork -> IconStyle.VIVID_SQUIRCLE.name
+            else -> IconStyle.LIQUID_GLASS.name
+        }
+        val cols = when {
+            wantsBig -> 3L
+            wantsMinimal -> 4L
+            wantsWork -> 5L
+            else -> 4L
+        }
+        val profile = when {
+            wantsWork -> FocusProfile.WORK.name
+            wantsNight -> FocusProfile.EVENING.name
+            listOf("condus", "masin", "mașin", "auto").any { it in q } -> FocusProfile.DRIVE.name
+            else -> FocusProfile.ALL.name
+        }
+        val accent = when {
+            wantsWork -> "#60A5FA"
+            wantsNight -> "#A78BFA"
+            wantsBattery -> "#34D399"
+            else -> "#38BDF8"
+        }
+
+        _aiPersonalizationError.value = null
+        _aiPersonalizationProposal.value = AiPersonalizationResult(
+            themeMode = themeMode,
+            activeIconStyle = iconStyle,
+            gridColumns = cols,
+            iconScale = if (wantsBig) 1.18 else if (wantsMinimal) 0.96 else 1.02,
+            showHomeLabels = !wantsMinimal,
+            showSearchBar = true,
+            batterySaverGlass = wantsBattery || _deviceStatus.value.batteryPercent <= 25,
+            accentHex = accent,
+            glassOpacity = if (wantsNight) 0.42 else 0.34,
+            blurIntensity = if (wantsBattery) 8L else 18L,
+            focusProfile = profile,
+            dockPackages = sorted.take(4).map { it.packageName },
+            pinnedPackages = sorted.take(if (wantsMinimal) 8 else 12).map { it.packageName },
+            explanationRo = "Preset local calculat din obiceiurile tale și preferința introdusă (fără cloud AI).",
+            isLocalPreset = true
+        )
+    }
+
+    fun applyPersonalization(proposal: AiPersonalizationResult) {
+        val current = effectiveSettings()
+        updateSettings(
+            current.copy(
+                themeMode = proposal.themeMode,
+                activeIconStyle = proposal.activeIconStyle,
+                gridColumns = proposal.gridColumns.coerceIn(3L, 6L),
+                iconScale = proposal.iconScale.coerceIn(0.75, 1.30),
+                showHomeLabels = proposal.showHomeLabels,
+                showSearchBar = proposal.showSearchBar,
+                batterySaverGlass = proposal.batterySaverGlass,
+                dockPackages = if (proposal.dockPackages.isNotEmpty()) proposal.dockPackages.take(4) else current.dockPackages,
+                pinnedPackages = if (proposal.pinnedPackages.isNotEmpty()) proposal.pinnedPackages.take(24) else current.pinnedPackages
+            )
+        )
+        val today = todayTheme()
+        updateDailyTheme(
+            today.copy(
+                accentHex = proposal.accentHex,
+                glassOpacity = proposal.glassOpacity.coerceIn(0.15, 0.85),
+                blurIntensity = proposal.blurIntensity.coerceIn(0L, 32L)
+            )
+        )
+        setFocusProfile(FocusProfile.fromRaw(proposal.focusProfile))
+        _aiPersonalizationProposal.value = null
+        _aiPersonalizationError.value = null
+        _statusBanner.value = if (proposal.isLocalPreset) {
+            "Presetul local a fost aplicat!"
+        } else {
+            "Setările propuse de Gemini AI au fost aplicate!"
         }
     }
 

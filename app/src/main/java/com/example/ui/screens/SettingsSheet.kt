@@ -33,15 +33,19 @@ import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AiPersonalizationResult
 import com.example.data.BackdropPreset
 import com.example.data.DailyThemeConfig
 import com.example.data.GestureAction
@@ -65,6 +70,9 @@ import com.example.data.ThemeMode
 import com.example.data.VitroDefaults
 import com.example.launcher.DeviceStatus
 import com.example.launcher.IconPackInfo
+import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.launcher.InstalledApp
+import com.example.ui.components.AppIconItem
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
@@ -75,15 +83,40 @@ private val accentChoices = listOf("#38BDF8", "#60A5FA", "#818CF8", "#34D399", "
 @Composable
 fun SettingsSheet(
     settings: LauncherSettings,
+    todayTheme: DailyThemeConfig,
     dailyThemes: List<DailyThemeConfig>,
     gestures: List<GestureMapping>,
     iconPacks: List<IconPackInfo>,
+    previewApps: List<InstalledApp>,
     deviceStatus: DeviceStatus,
     userEmail: String,
+    useDynamicPalette: Boolean = false,
+    dynamicAccentHex: String = "",
+    oneHandMode: Boolean = false,
+    showGlassPill: Boolean = true,
+    hapticsEnabled: Boolean = true,
+    autoDriveBluetooth: Boolean = false,
+    homePageTitle: String = "",
+    onToggleOneHandMode: (Boolean) -> Unit = {},
+    onToggleShowGlassPill: (Boolean) -> Unit = {},
+    onToggleHaptics: (Boolean) -> Unit = {},
+    onToggleAutoDriveBluetooth: (Boolean) -> Unit = {},
+    onChangeHomePageTitle: (String) -> Unit = {},
+    aiPersonalizing: Boolean = false,
+    aiPersonalizationProposal: AiPersonalizationResult? = null,
+    aiPersonalizationError: String? = null,
+    onRequestAiPersonalization: (String) -> Unit = {},
+    onBuildLocalPreset: (String) -> Unit = {},
+    onApplyPersonalization: (AiPersonalizationResult) -> Unit = {},
+    onDismissPersonalization: () -> Unit = {},
     onClose: () -> Unit,
     onUpdateSettings: (LauncherSettings) -> Unit,
     onUpdateDailyTheme: (DailyThemeConfig) -> Unit,
     onUpdateGesture: (GestureMapping) -> Unit,
+    onPickWallpaper: (android.net.Uri) -> Unit = {},
+    onToggleDynamicPalette: (Boolean) -> Unit = {},
+    onExportBackup: (android.net.Uri) -> Unit = {},
+    onImportBackup: (android.net.Uri) -> Unit = {},
     onBackupNow: () -> Unit,
     onOpenDefaultLauncher: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
@@ -93,13 +126,26 @@ fun SettingsSheet(
     BackHandler(onBack = onClose)
     val glass = LocalGlassConfig.current
     var activeTab by remember { mutableStateOf(0) } // 0=Teme, 1=Iconite, 2=Gesturi, 3=Sistem
+    var preferenceInput by remember { mutableStateOf("") }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            onUpdateSettings(settings.copy(customWallpaperUri = uri.toString()))
+            onPickWallpaper(uri)
         }
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onExportBackup(uri)
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportBackup(uri)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -162,6 +208,108 @@ fun SettingsSheet(
                 when (activeTab) {
                     0 -> {
                         item {
+                            GlassSurface(
+                                Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(22.dp),
+                                tintColor = glass.accent.copy(alpha = 0.14f)
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = glass.accent, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Configurează automat după stilul tău", style = MaterialTheme.typography.titleMedium)
+                                    }
+                                    Text(
+                                        text = "Descrie cum vrei să arate și să funcționeze VitroOS, iar Gemini AI ajustează tema, grila, iconițele și dock-ul după aplicațiile tale folosite.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedTextField(
+                                        value = preferenceInput,
+                                        onValueChange = { preferenceInput = it.take(180) },
+                                        placeholder = { Text("Preferințele tale…") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth().testTag("ai_preference_input")
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { onRequestAiPersonalization(preferenceInput) },
+                                            enabled = !aiPersonalizing,
+                                            colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.weight(1f).testTag("ai_personalize_button")
+                                        ) {
+                                            if (aiPersonalizing) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = MaterialTheme.colorScheme.onPrimary
+                                                )
+                                            } else {
+                                                Text("Gemini AI", style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onBuildLocalPreset(preferenceInput) },
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.weight(1f).testTag("local_preset_button")
+                                        ) {
+                                            Text("Preset local", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                    }
+                                    if (!aiPersonalizationError.isNullOrBlank()) {
+                                        Text(
+                                            text = aiPersonalizationError,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                    aiPersonalizationProposal?.let { prop ->
+                                        GlassSurface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(16.dp),
+                                            elevatedAlphaBoost = 0.08f
+                                        ) {
+                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text(
+                                                    text = if (prop.isLocalPreset) "Propunere locală" else "Propunere Gemini AI",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = glass.accent
+                                                )
+                                                Text(prop.explanationRo, style = MaterialTheme.typography.bodySmall)
+                                                Text(
+                                                    text = "Mod: ${ThemeMode.fromRaw(prop.themeMode).labelRo} • Stil: ${IconStyle.fromRaw(prop.activeIconStyle).labelRo} • Grilă: ${prop.gridColumns} col • Dock: ${prop.dockPackages.size} aplicații",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.End
+                                                ) {
+                                                    TextButton(onClick = onDismissPersonalization) {
+                                                        Text("Renunță")
+                                                    }
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Button(
+                                                        onClick = { onApplyPersonalization(prop) },
+                                                        colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
+                                                        modifier = Modifier.testTag("apply_personalization_button")
+                                                    ) {
+                                                        Text("Aplică")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Mod Liquid Glass", style = MaterialTheme.typography.titleMedium)
@@ -196,6 +344,28 @@ fun SettingsSheet(
                                         checked = settings.autoDailyTheme,
                                         onCheckedChange = { onUpdateSettings(settings.copy(autoDailyTheme = it)) }
                                     )
+                                    Text(
+                                        text = "Transparență sticlă: ${(todayTheme.glassOpacity * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    Slider(
+                                        value = todayTheme.glassOpacity.toFloat(),
+                                        onValueChange = {
+                                            onUpdateDailyTheme(todayTheme.copy(glassOpacity = it.toDouble()))
+                                        },
+                                        valueRange = 0.15f..0.85f
+                                    )
+                                    Text(
+                                        text = "Intensitate blur: ${todayTheme.blurIntensity} dp",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                    Slider(
+                                        value = todayTheme.blurIntensity.toFloat(),
+                                        onValueChange = {
+                                            onUpdateDailyTheme(todayTheme.copy(blurIntensity = it.toLong()))
+                                        },
+                                        valueRange = 0f..32f
+                                    )
                                     OutlinedButton(
                                         onClick = {
                                             photoPicker.launch(
@@ -209,6 +379,12 @@ fun SettingsSheet(
                                         Spacer(Modifier.width(8.dp))
                                         Text("Alege fundal din galerie (Photo Picker)")
                                     }
+                                    SettingSwitchRow(
+                                        title = "Paletă dinamică din wallpaper",
+                                        subtitle = if (dynamicAccentHex.isNotBlank()) "Nuanță detectată: $dynamicAccentHex" else "Extrage automat culoarea dominantă a fundalului",
+                                        checked = useDynamicPalette,
+                                        onCheckedChange = onToggleDynamicPalette
+                                    )
                                 }
                             }
                         }
@@ -237,6 +413,7 @@ fun SettingsSheet(
                                             val chosen = day.accentHex.equals(hex, ignoreCase = true)
                                             Box(
                                                 modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
                                                     .size(if (chosen) 30.dp else 24.dp)
                                                     .clip(CircleShape)
                                                     .background(parseHexColor(hex))
@@ -264,6 +441,35 @@ fun SettingsSheet(
                     }
 
                     1 -> {
+                        if (previewApps.isNotEmpty()) {
+                            item {
+                                val currentStyle = IconStyle.fromRaw(settings.activeIconStyle)
+                                val previewSize = (50f * settings.iconScale.toFloat()).coerceIn(38f, 64f).dp
+                                GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Previzualizare live", style = MaterialTheme.typography.titleMedium)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceEvenly
+                                        ) {
+                                            previewApps.take(4).forEach { app ->
+                                                AppIconItem(
+                                                    app = app,
+                                                    iconStyle = currentStyle,
+                                                    iconSize = previewSize,
+                                                    showLabel = settings.showHomeLabels,
+                                                    showBadge = settings.showNotificationBadges,
+                                                    locked = false,
+                                                    onClick = {},
+                                                    onLongClick = {}
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -289,22 +495,24 @@ fun SettingsSheet(
                                     Slider(
                                         value = settings.iconScale.toFloat(),
                                         onValueChange = { onUpdateSettings(settings.copy(iconScale = it.toDouble())) },
-                                        valueRange = 0.85f..1.20f
+                                        valueRange = 0.75f..1.30f
                                     )
 
+                                    Text("Coloane grilă (Home & Sertar)", style = MaterialTheme.typography.labelLarge)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        listOf(4L, 5L).forEach { cols ->
+                                        listOf(3L, 4L, 5L, 6L).forEach { cols ->
                                             val sel = settings.gridColumns == cols
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
+                                                    .minimumInteractiveComponentSize()
                                                     .clip(RoundedCornerShape(14.dp))
                                                     .background(if (sel) glass.accent.copy(alpha = 0.25f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
                                                     .clickable { onUpdateSettings(settings.copy(gridColumns = cols)) }
                                                     .padding(vertical = 10.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text("$cols coloane", style = MaterialTheme.typography.labelLarge)
+                                                Text("$cols col.", style = MaterialTheme.typography.labelLarge)
                                             }
                                         }
                                     }
@@ -381,10 +589,12 @@ fun SettingsSheet(
                                             val sel = g.action == act.name
                                             Box(
                                                 modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .background(if (sel) glass.accent.copy(alpha = 0.25f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
                                                     .clickable { onUpdateGesture(g.copy(action = act.name)) }
-                                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
                                                 Text(act.labelRo, style = MaterialTheme.typography.labelSmall)
                                             }
@@ -411,6 +621,63 @@ fun SettingsSheet(
                                         subtitle = "Afișează numărul alertelor necitite în timp real",
                                         checked = settings.showNotificationBadges,
                                         onCheckedChange = { onUpdateSettings(settings.copy(showNotificationBadges = it)) }
+                                    )
+                                    SettingSwitchRow(
+                                        title = "Etichete aplicații pe Home",
+                                        subtitle = "Ascunde numele pentru un aspect minimalist curat",
+                                        checked = settings.showHomeLabels,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(showHomeLabels = it)) }
+                                    )
+                                    SettingSwitchRow(
+                                        title = "Bară căutare pe Home",
+                                        subtitle = "Afișează bara de căutare rapidă deasupra dock-ului",
+                                        checked = settings.showSearchBar,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(showSearchBar = it)) }
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            var pageTitleDraft by remember(homePageTitle) { mutableStateOf(homePageTitle) }
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Experiență VitroOS v1.4", style = MaterialTheme.typography.titleMedium)
+                                    SettingSwitchRow(
+                                        title = "Mod O singură mână (S24 Ultra)",
+                                        subtitle = "Coboară ceasul și iconițele mai aproape de deget",
+                                        checked = oneHandMode,
+                                        onCheckedChange = onToggleOneHandMode
+                                    )
+                                    SettingSwitchRow(
+                                        title = "Glass Pill live sus",
+                                        subtitle = "Pastilă animată pentru muzică, lanternă, încărcare și alerte",
+                                        checked = showGlassPill,
+                                        onCheckedChange = onToggleShowGlassPill
+                                    )
+                                    SettingSwitchRow(
+                                        title = "Feedback haptic rafinat",
+                                        subtitle = "Micro-vibrații discrete pentru sertar, seif și mod Focus",
+                                        checked = hapticsEnabled,
+                                        onCheckedChange = onToggleHaptics
+                                    )
+                                    SettingSwitchRow(
+                                        title = "Mod Condus auto (Bluetooth / Mașină)",
+                                        subtitle = "Activează profilul Condus la conectarea audio Bluetooth",
+                                        checked = autoDriveBluetooth,
+                                        onCheckedChange = onToggleAutoDriveBluetooth
+                                    )
+                                    OutlinedTextField(
+                                        value = pageTitleDraft,
+                                        onValueChange = {
+                                            val clean = it.take(28)
+                                            pageTitleDraft = clean
+                                            onChangeHomePageTitle(clean)
+                                        },
+                                        label = { Text("Titlu pagină principală") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth().testTag("home_page_title_input")
                                     )
                                 }
                             }
@@ -461,6 +728,25 @@ fun SettingsSheet(
                                     ) {
                                         Text("Sincronizează acum în cloud", style = MaterialTheme.typography.labelLarge)
                                     }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.2.json") },
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.weight(1f).testTag("export_backup_button")
+                                        ) {
+                                            Text("Export JSON", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { importBackupLauncher.launch(arrayOf("application/json")) },
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.weight(1f).testTag("import_backup_button")
+                                        ) {
+                                            Text("Import JSON", style = MaterialTheme.typography.labelLarge)
+                                        }
+                                    }
                                     OutlinedButton(
                                         onClick = onSignOut,
                                         shape = RoundedCornerShape(14.dp),
@@ -470,6 +756,11 @@ fun SettingsSheet(
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.sign_out))
                                     }
+                                    Text(
+                                        text = "VitroOS v1.4 • Liquid Glass Launcher",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }

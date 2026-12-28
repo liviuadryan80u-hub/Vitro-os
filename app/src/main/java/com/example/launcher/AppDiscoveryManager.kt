@@ -9,8 +9,13 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Process
@@ -63,10 +68,30 @@ class AppDiscoveryManager(private val context: Context) {
                     activityName = act,
                     label = label,
                     category = category,
-                    icon = icon
+                    icon = icon,
+                    iconBitmap = icon?.toBoundedImageBitmap(144)
                 )
             }
             .sortedBy { it.label.lowercase() }
+    }
+
+    private fun Drawable.toBoundedImageBitmap(targetPx: Int): ImageBitmap? {
+        return try {
+            val bmp = if (this is BitmapDrawable && bitmap != null && !bitmap.isRecycled) {
+                bitmap
+            } else {
+                val w = if (intrinsicWidth > 0) intrinsicWidth.coerceAtMost(targetPx) else targetPx
+                val h = if (intrinsicHeight > 0) intrinsicHeight.coerceAtMost(targetPx) else targetPx
+                val created = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(created)
+                setBounds(0, 0, canvas.width, canvas.height)
+                draw(canvas)
+                created
+            }
+            bmp.asImageBitmap()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun discoverIconPacks(): List<IconPackInfo> = withContext(Dispatchers.IO) {

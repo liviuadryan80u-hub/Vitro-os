@@ -1,18 +1,25 @@
 package com.example
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -21,12 +28,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.AppFolder
 import com.example.data.GeminiAiService
 import com.example.data.IconStyle
 import com.example.data.LocalUsageStore
@@ -35,9 +44,11 @@ import com.example.data.VitroCloudRepository
 import com.example.data.configureAppCheck
 import com.example.launcher.AppDiscoveryManager
 import com.example.launcher.BiometricAuthHelper
+import com.example.launcher.FocusProfile
 import com.example.launcher.InstalledApp
 import com.example.launcher.signOutGoogle
 import com.example.ui.components.AppContextMenuSheet
+import com.example.ui.components.FolderDetailSheet
 import com.example.ui.screens.AppDrawerOverlay
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.GlobalSearchOverlay
@@ -63,9 +74,24 @@ class MainActivity : FragmentActivity() {
         configureAppCheck(this, intent)
 
         enableEdgeToEdge()
+        preferHighestRefreshRate()
 
         setContent {
             VitroOSAppRoot()
+        }
+    }
+
+    private fun preferHighestRefreshRate() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bestMode = display?.supportedModes?.maxByOrNull { it.refreshRate }
+                if (bestMode != null && bestMode.refreshRate > 60f) {
+                    val attrs = window.attributes
+                    attrs.preferredDisplayModeId = bestMode.modeId
+                    window.attributes = attrs
+                }
+            }
+        } catch (_: Exception) {
         }
     }
 }
@@ -121,7 +147,33 @@ private fun VitroLauncherHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    // Live auto-refresh whenever apps are installed, updated, or uninstalled
+    DisposableEffect(context, vm) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                vm.refreshInstalledAppsOnly()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     val settingsState by vm.settingsState.collectAsStateWithLifecycle()
     val dailyThemesState by vm.dailyThemesState.collectAsStateWithLifecycle()
@@ -129,6 +181,11 @@ private fun VitroLauncherHost(
     val foldersState by vm.foldersState.collectAsStateWithLifecycle()
     val vaultState by vm.vaultState.collectAsStateWithLifecycle()
     val insightState by vm.smartInsightState.collectAsStateWithLifecycle()
+    val extras by vm.extrasState.collectAsStateWithLifecycle()
+    val mediaState by vm.mediaState.collectAsStateWithLifecycle()
+    val torchOn by vm.torchOn.collectAsStateWithLifecycle()
+    val usageSummary by vm.usageSummary.collectAsStateWithLifecycle()
+    val calendarEvents by vm.calendarEvents.collectAsStateWithLifecycle()
     val allApps by vm.enrichedApps.collectAsStateWithLifecycle()
     val iconPacks by vm.iconPacks.collectAsStateWithLifecycle()
     val deviceStatus by vm.deviceStatus.collectAsStateWithLifecycle()
@@ -138,10 +195,9 @@ private fun VitroLauncherHost(
     val banner by vm.statusBanner.collectAsStateWithLifecycle()
     val aiLoading by vm.aiLoading.collectAsStateWithLifecycle()
     val aiError by vm.aiError.collectAsStateWithLifecycle()
-
-    LaunchedEffect(Unit) {
-        vm.refreshSystemState()
-    }
+    val aiPersonalizing by vm.aiPersonalizing.collectAsStateWithLifecycle()
+    val aiPersonalizationProposal by vm.aiPersonalizationProposal.collectAsStateWithLifecycle()
+    val aiPersonalizationError by vm.aiPersonalizationError.collectAsStateWithLifecycle()
 
     val settings = (settingsState as? UiState.Success)?.data ?: vm.effectiveSettings()
     val vault = (vaultState as? UiState.Success)?.data ?: vm.effectiveVault()
@@ -156,9 +212,20 @@ private fun VitroLauncherHost(
         ThemeMode.NIGHT -> true
         ThemeMode.ADAPTIVE -> systemDark
     }
-    val accentColor = remember(settings.autoDailyTheme, todayTheme.accentHex, darkTheme) {
-        if (settings.autoDailyTheme) parseHexColor(todayTheme.accentHex)
-        else parseHexColor(if (darkTheme) "#38BDF8" else "#2563EB")
+    val accentColor = remember(
+        extras.focusProfile,
+        extras.useDynamicWallpaperPalette,
+        extras.dynamicAccentHex,
+        settings.autoDailyTheme,
+        todayTheme.accentHex,
+        darkTheme
+    ) {
+        when {
+            extras.focusProfile != FocusProfile.ALL -> parseHexColor(extras.focusProfile.accentHex)
+            extras.useDynamicWallpaperPalette && extras.dynamicAccentHex.isNotBlank() -> parseHexColor(extras.dynamicAccentHex)
+            settings.autoDailyTheme -> parseHexColor(todayTheme.accentHex)
+            else -> parseHexColor(if (darkTheme) "#38BDF8" else "#2563EB")
+        }
     }
 
     val hiddenSet = remember(vault.hiddenPackages) { vault.hiddenPackages.toSet() }
@@ -166,6 +233,7 @@ private fun VitroLauncherHost(
     val visibleApps = remember(allApps, hiddenSet) { allApps.filter { it.packageName !in hiddenSet } }
 
     var contextMenuApp by remember { mutableStateOf<InstalledApp?>(null) }
+    var activeFolder by remember { mutableStateOf<AppFolder?>(null) }
 
     val safeLaunchApp: (InstalledApp) -> Unit = { app ->
         if (app.packageName in lockedSet && vault.requireBiometric && !vaultUnlocked) {
@@ -195,7 +263,10 @@ private fun VitroLauncherHost(
 
             AnimatedContent(
                 targetState = overlay,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                transitionSpec = {
+                    (fadeIn(spring(stiffness = 500f)) + scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = 420f))) togetherWith
+                        (fadeOut(spring(stiffness = 500f)) + scaleOut(targetScale = 1.03f, animationSpec = spring(stiffness = 420f)))
+                },
                 label = "vitro_overlay_switch"
             ) { currentOverlay ->
                 when (currentOverlay) {
@@ -203,6 +274,12 @@ private fun VitroLauncherHost(
                         settings = settings,
                         todayTheme = todayTheme,
                         visibleApps = visibleApps,
+                        folders = folders,
+                        extras = extras,
+                        mediaState = mediaState,
+                        torchOn = torchOn,
+                        usageItems = usageSummary,
+                        calendarEvents = calendarEvents,
                         lockedPackages = lockedSet,
                         insight = insight,
                         aiLoading = aiLoading,
@@ -218,6 +295,25 @@ private fun VitroLauncherHost(
                         onOpenVault = { vm.openOverlay(ActiveOverlay.VAULT) },
                         onOpenSettings = { vm.openOverlay(ActiveOverlay.SETTINGS) },
                         onRefreshAi = vm::triggerGeminiOrganization,
+                        onLocalSort = vm::runLocalSmartSort,
+                        onSelectFocusProfile = vm::setFocusProfile,
+                        onToggleTorch = vm::toggleTorch,
+                        onOpenCamera = vm::openCamera,
+                        onGrantUsageAccess = vm::openUsageSettings,
+                        onRefreshCalendar = vm::refreshUsageAndCalendar,
+                        onAddCountdown = vm::addCountdown,
+                        onDeleteCountdown = vm::deleteCountdown,
+                        onMediaPlayPause = vm::mediaPlayPause,
+                        onMediaPrev = vm::mediaSkipPrev,
+                        onMediaNext = vm::mediaSkipNext,
+                        onAddNote = vm::addQuickNote,
+                        onToggleNote = vm::toggleQuickNote,
+                        onDeleteNote = vm::deleteQuickNote,
+                        onWidgetAdded = vm::addNativeWidgetId,
+                        onWidgetRemoved = vm::removeNativeWidgetId,
+                        onResizeWidget = vm::resizeNativeWidget,
+                        onToggleWidgetHome = vm::toggleWidgetOnHome,
+                        onOpenFolder = { activeFolder = it },
                         onToggleBatterySaver = {
                             vm.updateSettings(settings.copy(batterySaverGlass = !settings.batterySaverGlass))
                         },
@@ -236,6 +332,9 @@ private fun VitroLauncherHost(
                         onClose = vm::closeOverlay,
                         onOpenSearch = { vm.openOverlay(ActiveOverlay.SEARCH) },
                         onOrganizeAi = vm::triggerGeminiOrganization,
+                        onLocalSort = vm::runLocalSmartSort,
+                        onCreateFolder = vm::createManualFolder,
+                        onOpenFolder = { activeFolder = it },
                         onDeleteFolder = vm::deleteFolder,
                         onLaunchApp = safeLaunchApp,
                         onAppLongClick = { contextMenuApp = it }
@@ -243,12 +342,15 @@ private fun VitroLauncherHost(
 
                     ActiveOverlay.SEARCH -> GlobalSearchOverlay(
                         visibleApps = visibleApps,
+                        notifications = notifications,
+                        secretVaultCode = extras.secretVaultCode,
                         iconStyle = IconStyle.fromRaw(settings.activeIconStyle),
                         onClose = vm::closeOverlay,
                         onLaunchApp = safeLaunchApp,
                         onWebSearch = vm::openWebSearch,
                         onOpenSettings = { vm.openOverlay(ActiveOverlay.SETTINGS) },
-                        onOpenVault = { vm.openOverlay(ActiveOverlay.VAULT) }
+                        onOpenVault = { vm.openOverlay(ActiveOverlay.VAULT) },
+                        onSecretVaultUnlock = vm::trySecretVaultUnlock
                     )
 
                     ActiveOverlay.VAULT -> PrivateVaultScreen(
@@ -257,32 +359,61 @@ private fun VitroLauncherHost(
                         biometricLabel = deviceStatus.biometricCapabilityLabel,
                         unlocked = vaultUnlocked,
                         iconStyle = IconStyle.fromRaw(settings.activeIconStyle),
+                        secretVaultCode = extras.secretVaultCode,
+                        failedAttempts = extras.failedVaultAttempts,
                         onUnlockSuccess = vm::unlockVaultAndOpen,
                         onLockNow = vm::lockVaultNow,
                         onClose = vm::closeOverlay,
                         onToggleHidden = vm::toggleHiddenApp,
                         onToggleLocked = vm::toggleLockedApp,
                         onUpdateVaultConfig = vm::updateVaultConfig,
+                        onSetSecretCode = vm::setSecretVaultCode,
+                        onVerifySecretCode = vm::trySecretVaultUnlock,
                         onLaunchApp = { vm.launchApp(it.packageName) }
                     )
 
                     ActiveOverlay.SETTINGS -> SettingsSheet(
                         settings = settings,
+                        todayTheme = todayTheme,
                         dailyThemes = dailyThemes,
                         gestures = gestures,
                         iconPacks = iconPacks,
+                        previewApps = visibleApps.sortedByDescending { it.habitScore }.take(4),
                         deviceStatus = deviceStatus,
                         userEmail = userEmail,
+                        useDynamicPalette = extras.useDynamicWallpaperPalette,
+                        dynamicAccentHex = extras.dynamicAccentHex,
+                        oneHandMode = extras.oneHandMode,
+                        showGlassPill = extras.showGlassPill,
+                        hapticsEnabled = extras.hapticsEnabled,
+                        autoDriveBluetooth = extras.autoDriveBluetooth,
+                        homePageTitle = extras.pageTitles[0].orEmpty(),
+                        onToggleOneHandMode = vm::setOneHandMode,
+                        onToggleShowGlassPill = vm::setShowGlassPill,
+                        onToggleHaptics = vm::setHapticsEnabled,
+                        onToggleAutoDriveBluetooth = vm::setAutoDriveBluetooth,
+                        onChangeHomePageTitle = { vm.setPageTitle(0, it) },
+                        aiPersonalizing = aiPersonalizing,
+                        aiPersonalizationProposal = aiPersonalizationProposal,
+                        aiPersonalizationError = aiPersonalizationError,
+                        onRequestAiPersonalization = vm::requestAiPersonalization,
+                        onBuildLocalPreset = vm::buildLocalPersonalizationPreset,
+                        onApplyPersonalization = vm::applyPersonalization,
+                        onDismissPersonalization = vm::dismissPersonalizationProposal,
                         onClose = vm::closeOverlay,
                         onUpdateSettings = vm::updateSettings,
                         onUpdateDailyTheme = vm::updateDailyTheme,
                         onUpdateGesture = vm::updateGesture,
+                        onPickWallpaper = vm::pickAndApplyWallpaper,
+                        onToggleDynamicPalette = vm::setDynamicPaletteEnabled,
+                        onExportBackup = vm::exportBackup,
+                        onImportBackup = vm::importBackup,
                         onBackupNow = vm::backupNow,
                         onOpenDefaultLauncher = vm::openDefaultLauncherSettings,
                         onOpenNotificationAccess = vm::openNotificationSettings,
                         onOpenUsageAccess = vm::openUsageSettings,
                         onSignOut = {
-                            signOutGoogle(credentialManager, scope)
+                            signOutGoogle(CredentialManager.create(context), scope)
                         }
                     )
                 }
@@ -296,13 +427,37 @@ private fun VitroLauncherHost(
                     inDock = app.packageName in settings.dockPackages,
                     hidden = app.packageName in hiddenSet,
                     locked = app.packageName in lockedSet,
+                    isDefaultLauncher = deviceStatus.isDefaultLauncher,
+                    customLabel = extras.customAppLabels[app.packageName].orEmpty(),
+                    onRenameApp = { vm.setCustomAppLabel(app.packageName, it) },
                     onDismiss = { contextMenuApp = null },
                     onTogglePinHome = { vm.togglePinHome(app.packageName) },
                     onToggleDock = { vm.toggleDock(app.packageName) },
                     onToggleHidden = { vm.toggleHiddenApp(app.packageName) },
                     onToggleLocked = { vm.toggleLockedApp(app.packageName) },
+                    onMoveHomeLeft = { vm.movePinnedApp(app.packageName, -1) },
+                    onMoveHomeRight = { vm.movePinnedApp(app.packageName, +1) },
                     onOpenInfo = { vm.openAppInfo(app.packageName) },
                     onUninstall = { vm.uninstallApp(app.packageName) }
+                )
+            }
+
+            activeFolder?.let { folder ->
+                val latestFolder = folders.firstOrNull { it.id == folder.id } ?: folder
+                FolderDetailSheet(
+                    folder = latestFolder,
+                    allApps = visibleApps,
+                    iconStyle = IconStyle.fromRaw(settings.activeIconStyle),
+                    pinnedOnHome = latestFolder.id in extras.pinnedFolderIds,
+                    lockedPackages = lockedSet,
+                    accentHex = extras.folderAccentHexes[latestFolder.id].orEmpty(),
+                    onChangeAccentColor = { hex -> vm.setFolderAccentHex(latestFolder.id, hex) },
+                    onDismiss = { activeFolder = null },
+                    onLaunchApp = safeLaunchApp,
+                    onAppLongClick = { contextMenuApp = it },
+                    onSaveFolder = { name, pkgs -> vm.updateFolder(latestFolder.id, name, pkgs) },
+                    onTogglePinHome = { vm.togglePinFolderToHome(latestFolder.id) },
+                    onDeleteFolder = { vm.deleteFolder(latestFolder.id) }
                 )
             }
         }

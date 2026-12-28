@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -84,7 +85,8 @@ fun AppIconItem(
                 drawable = app.icon,
                 label = app.label,
                 iconStyle = iconStyle,
-                size = iconSize
+                size = iconSize,
+                preRendered = app.iconBitmap
             )
 
             if (showBadge && app.notificationCount > 0) {
@@ -148,10 +150,11 @@ fun StyledAppIcon(
     label: String,
     iconStyle: IconStyle,
     size: Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    preRendered: ImageBitmap? = null
 ) {
     val glass = LocalGlassConfig.current
-    val bitmap = remember(drawable) { drawable?.toSafeBitmap(144) }
+    val bitmap = preRendered ?: remember(drawable) { drawable?.toSafeBitmap(144)?.asImageBitmap() }
     val shape = when (iconStyle) {
         IconStyle.LIQUID_GLASS -> RoundedCornerShape(size * 0.30f)
         IconStyle.FROSTED_MONO -> RoundedCornerShape(50)
@@ -174,8 +177,8 @@ fun StyledAppIcon(
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = if (glass.isDarkGlass) 0.16f else 0.65f),
-                        glass.accent.copy(alpha = if (glass.isDarkGlass) 0.12f else 0.10f)
+                        Color.White.copy(alpha = if (glass.isDarkGlass) 0.18f else 0.72f),
+                        glass.accent.copy(alpha = if (glass.isDarkGlass) 0.14f else 0.12f)
                     )
                 )
             )
@@ -183,23 +186,23 @@ fun StyledAppIcon(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = if (glass.isDarkGlass) 0.45f else 0.85f),
-                        glass.accent.copy(alpha = 0.25f)
+                        Color.White.copy(alpha = if (glass.isDarkGlass) 0.52f else 0.90f),
+                        glass.accent.copy(alpha = 0.30f)
                     )
                 ),
                 shape = shape
             )
-            .padding(if (bitmap != null) 4.dp else 0.dp)
+            .padding(if (bitmap != null) 2.5.dp else 0.dp)
         IconStyle.FROSTED_MONO -> Modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
-            .border(1.dp, glass.accent.copy(alpha = 0.35f), shape)
-            .padding(6.dp)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (glass.isDarkGlass) 0.38f else 0.58f))
+            .border(1.dp, glass.accent.copy(alpha = 0.40f), shape)
+            .padding(if (bitmap != null) 4.dp else 0.dp)
         IconStyle.VIVID_SQUIRCLE -> Modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.14f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.12f))
         IconStyle.MINIMAL_OUTLINE -> Modifier
             .background(Color.Transparent)
-            .border(1.25.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.42f), shape)
-            .padding(6.dp)
+            .border(1.25.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.45f), shape)
+            .padding(if (bitmap != null) 4.dp else 0.dp)
     }
 
     Box(
@@ -211,7 +214,7 @@ fun StyledAppIcon(
     ) {
         if (bitmap != null) {
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = bitmap,
                 contentDescription = label,
                 contentScale = ContentScale.Crop,
                 colorFilter = colorFilter,

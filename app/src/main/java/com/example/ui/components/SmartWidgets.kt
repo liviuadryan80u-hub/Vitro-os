@@ -1,8 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WbSunny
@@ -43,10 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.data.DailyThemeConfig
+import com.example.data.IconStyle
 import com.example.data.SmartInsight
 import com.example.data.VitroDefaults
 import com.example.launcher.DeviceStatus
+import com.example.launcher.InstalledApp
 import com.example.launcher.LiveNotificationItem
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
@@ -55,12 +61,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassClockHeader(
     todayTheme: DailyThemeConfig,
     deviceStatus: DeviceStatus,
     batterySaverGlass: Boolean,
     onToggleBatterySaver: () -> Unit,
+    onClockLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
@@ -83,10 +91,18 @@ fun GlassClockHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .combinedClickable(
+                    onClick = {},
+                    onLongClick = onClockLongClick
+                )
+        ) {
             Text(
                 text = timeText,
-                style = MaterialTheme.typography.displayLarge,
+                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
                 color = if (glass.isDarkGlass) Color.White else MaterialTheme.colorScheme.onBackground
             )
             Text(
@@ -146,12 +162,16 @@ fun GlassClockHeader(
 @Composable
 fun SmartWidgetStack(
     insight: SmartInsight?,
+    recommendedApps: List<InstalledApp>,
+    iconStyle: IconStyle,
     aiLoading: Boolean,
     aiError: String?,
     notifications: List<LiveNotificationItem>,
     hasNotificationAccess: Boolean,
     deviceStatus: DeviceStatus,
     onRefreshAi: () -> Unit,
+    onLocalSort: () -> Unit,
+    onLaunchApp: (InstalledApp) -> Unit,
     onOpenNotificationApp: (String) -> Unit,
     onGrantNotificationAccess: () -> Unit,
     modifier: Modifier = Modifier
@@ -217,9 +237,13 @@ fun SmartWidgetStack(
                 when (tab) {
                     0 -> AiFocusWidgetBody(
                         insight = insight,
+                        recommendedApps = recommendedApps,
+                        iconStyle = iconStyle,
                         aiLoading = aiLoading,
                         aiError = aiError,
-                        onRefreshAi = onRefreshAi
+                        onRefreshAi = onRefreshAi,
+                        onLocalSort = onLocalSort,
+                        onLaunchApp = onLaunchApp
                     )
                     1 -> LiveNotificationsWidgetBody(
                         notifications = notifications,
@@ -244,6 +268,7 @@ private fun WidgetTabChip(
     val glass = LocalGlassConfig.current
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
             .background(
                 if (selected) glass.accent.copy(alpha = 0.24f)
@@ -265,17 +290,24 @@ private fun WidgetTabChip(
 @Composable
 private fun AiFocusWidgetBody(
     insight: SmartInsight?,
+    recommendedApps: List<InstalledApp>,
+    iconStyle: IconStyle,
     aiLoading: Boolean,
     aiError: String?,
-    onRefreshAi: () -> Unit
+    onRefreshAi: () -> Unit,
+    onLocalSort: () -> Unit,
+    onLaunchApp: (InstalledApp) -> Unit
 ) {
     val glass = LocalGlassConfig.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onRefreshAi)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onRefreshAi)
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier
                     .size(30.dp)
@@ -295,7 +327,7 @@ private fun AiFocusWidgetBody(
                 Text(
                     text = when {
                         aiLoading -> "Gemini AI analizează obiceiurile…"
-                        !aiError.isNullOrBlank() -> "Sincronizare AI indisponibilă"
+                        !aiError.isNullOrBlank() -> "Sortare locală disponibilă"
                         insight != null -> insight.headline
                         else -> "Organizare inteligentă pregătită"
                     },
@@ -308,7 +340,7 @@ private fun AiFocusWidgetBody(
                     text = when {
                         !aiError.isNullOrBlank() -> aiError
                         insight != null -> insight.summary
-                        else -> "Apasă pentru ca Gemini AI să grupeze aplicațiile și să personalizeze acest widget."
+                        else -> "Alege Gemini AI sau „Sortează local” pentru organizare instantă."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (!aiError.isNullOrBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,7 +349,59 @@ private fun AiFocusWidgetBody(
                 )
             }
         }
-        if (insight != null && aiError.isNullOrBlank()) {
+
+        if (recommendedApps.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                recommendedApps.take(4).forEach { app ->
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                            .clickable { onLaunchApp(app) }
+                            .padding(6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        StyledAppIcon(
+                            drawable = app.icon,
+                            label = app.label,
+                            iconStyle = iconStyle,
+                            size = 30.dp,
+                            preRendered = app.iconBitmap
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(50))
+                        .background(glass.accent.copy(alpha = 0.20f))
+                        .clickable(onClick = onLocalSort)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("widget_local_sort_button"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Category,
+                        contentDescription = "Sortează local",
+                        tint = glass.accent,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "Local",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = glass.accent
+                    )
+                }
+            }
+        } else if (insight != null && aiError.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier

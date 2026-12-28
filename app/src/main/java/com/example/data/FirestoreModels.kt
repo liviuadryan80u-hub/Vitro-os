@@ -56,6 +56,7 @@ enum class GestureAction(val labelRo: String) {
     OPEN_VAULT("Seif privat (biometric)"),
     THEME_STUDIO("Studio teme & setări"),
     AI_ORGANIZE("Optimizează cu Gemini AI"),
+    LOCAL_SORT("Sortare locală rapidă"),
     TOGGLE_NIGHT("Comută zi / noapte"),
     NONE("Nicio acțiune");
 
@@ -66,6 +67,7 @@ enum class GestureAction(val labelRo: String) {
 
 enum class FolderSource {
     MANUAL,
+    LOCAL,
     GEMINI_AI;
 
     companion object {
@@ -88,6 +90,8 @@ data class LauncherSettings(
     val autoDailyTheme: Boolean = true,
     val showNotificationBadges: Boolean = true,
     val showSmartWidgets: Boolean = true,
+    val showHomeLabels: Boolean = true,
+    val showSearchBar: Boolean = true,
     val dockPackages: List<String> = emptyList(),
     val pinnedPackages: List<String> = emptyList(),
     val customWallpaperUri: String = "",

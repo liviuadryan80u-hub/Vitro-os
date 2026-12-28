@@ -51,6 +51,24 @@ data class AiFolderSuggestion(
     val packages: List<String>
 )
 
+data class AiPersonalizationResult(
+    val themeMode: String,
+    val activeIconStyle: String,
+    val gridColumns: Long,
+    val iconScale: Double,
+    val showHomeLabels: Boolean,
+    val showSearchBar: Boolean,
+    val batterySaverGlass: Boolean,
+    val accentHex: String,
+    val glassOpacity: Double,
+    val blurIntensity: Long,
+    val focusProfile: String,
+    val dockPackages: List<String>,
+    val pinnedPackages: List<String>,
+    val explanationRo: String,
+    val isLocalPreset: Boolean = false
+)
+
 class GeminiAiService {
 
     private val organizeSchema = Schema.obj(
@@ -87,6 +105,34 @@ class GeminiAiService {
         }
     }
 
+    private val personalizationSchema = Schema.obj(
+        properties = mapOf(
+            "themeMode" to Schema.string(description = "Exact unul din: ADAPTIVE, DAY, NIGHT"),
+            "activeIconStyle" to Schema.string(description = "Exact unul din: LIQUID_GLASS, FROSTED_MONO, VIVID_SQUIRCLE, MINIMAL_OUTLINE"),
+            "gridColumns" to Schema.integer(description = "Numar intreg intre 3 si 6"),
+            "iconScale" to Schema.double(description = "Numar intre 0.85 si 1.20"),
+            "showHomeLabels" to Schema.boolean(description = "Afiseaza etichete sub iconite pe Home"),
+            "showSearchBar" to Schema.boolean(description = "Afiseaza bara de cautare pe Home"),
+            "batterySaverGlass" to Schema.boolean(description = "Mod economic pentru baterie"),
+            "accentHex" to Schema.string(description = "Culoare hex valida #RRGGBB"),
+            "glassOpacity" to Schema.double(description = "Opacitate sticla intre 0.20 si 0.75"),
+            "blurIntensity" to Schema.integer(description = "Intensitate blur intre 6 si 26"),
+            "focusProfile" to Schema.string(description = "Exact unul din: ALL, HOME, WORK, EVENING, DRIVE"),
+            "dockPackages" to Schema.array(items = Schema.string(), description = "Maxim 4 pachete exacte din lista"),
+            "pinnedPackages" to Schema.array(items = Schema.string(), description = "Maxim 12 pachete exacte din lista"),
+            "explanationRo" to Schema.string(description = "Explicatie scurta in romana (max 2 propozitii) despre alegeri")
+        )
+    )
+
+    private fun personalizeConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = personalizationSchema
+        maxOutputTokens = 2048
+        thinkingConfig = thinkingConfig {
+            thinkingLevel = level
+        }
+    }
+
     private val primaryModel by lazy {
         // gemini-4-hydrogen requires LOW (rejects MINIMAL with HTTP 400).
         Firebase.ai.generativeModel(
@@ -99,6 +145,20 @@ class GeminiAiService {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.5-flash-lite",
             generationConfig = config(ThinkingLevel.MINIMAL)
+        )
+    }
+
+    private val personalizePrimaryModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = personalizeConfig(ThinkingLevel.LOW)
+        )
+    }
+
+    private val personalizeFallbackModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = personalizeConfig(ThinkingLevel.MINIMAL)
         )
     }
 
@@ -220,7 +280,139 @@ class GeminiAiService {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Gemini AI organization failed", e)
-            Result.failure(e)
+            val rawMsg = e.localizedMessage.orEmpty()
+            val friendlyError = if ("app check" in rawMsg.lowercase()) {
+                Exception("Gemini AI cere verificare App Check (activă doar în AI Studio). Folosește „Sortează local” pentru organizare instantă offline.")
+            } else {
+                e
+            }
+            Result.failure(friendlyError)
+        }
+    }
+
+    suspend fun suggestPersonalizedLauncher(
+        visibleApps: List<InstalledApp>,
+        userPreferenceText: String,
+        hourOfDay: Int,
+        batteryPercent: Int,
+        currentSettings: LauncherSettings
+    ): Result<AiPersonalizationResult> {
+        if (visibleApps.isEmpty()) {
+            return Result.failure(IllegalStateException("Nu există aplicații vizibile pentru personalizare."))
+        }
+        return try {
+            val appSummary = visibleApps
+                .sortedByDescending { it.habitScore }
+                .take(36)
+                .joinToString("\n") { app ->
+                    "- ${app.label} | pkg=${app.packageName} | cat=${app.category} | score=${"%.1f".format(app.habitScore)}"
+                }
+            val prefLine = userPreferenceText.trim().ifBlank { "Optimizare echilibrată pe baza obiceiurilor mele" }
+            val prompt = """
+                Ești configuratorul inteligent pentru launcherul Android VitroOS.
+                Răspunde STRICT în română prin schema JSON cerută.
+                Preferința utilizatorului: "$prefLine"
+                Ora curentă: $hourOfDay:00. Baterie: $batteryPercent%.
+                Setări curente: themeMode=${currentSettings.themeMode}, iconStyle=${currentSettings.activeIconStyle}, cols=${currentSettings.gridColumns}, scale=${currentSettings.iconScale}.
+                Aplicații instalate (sortate după frecvența de utilizare):
+                $appSummary
+
+                Alege cel mai potrivit stil, culori, grilă, dock (max 4 pkg exacte) și aplicații principale (max 12 pkg exacte).
+                Folosește EXCLUSIV pachete existente `pkg=` din listă.
+            """.trimIndent()
+
+            val jsonRaw = try {
+                withTimeout(PRIMARY_TIMEOUT_MS) {
+                    val buf = StringBuilder()
+                    personalizePrimaryModel.generateContentStream(prompt).collect { chunk ->
+                        val delta = chunk.text
+                        if (!delta.isNullOrEmpty()) buf.append(delta)
+                    }
+                    buf.toString()
+                }
+            } catch (e: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                withTimeout(FALLBACK_TIMEOUT_MS) {
+                    val buf = StringBuilder()
+                    personalizeFallbackModel.generateContentStream(prompt).collect { chunk ->
+                        val delta = chunk.text
+                        if (!delta.isNullOrEmpty()) buf.append(delta)
+                    }
+                    buf.toString()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!isTransientAiFailure(e)) throw e
+                withTimeout(FALLBACK_TIMEOUT_MS) {
+                    val buf = StringBuilder()
+                    personalizeFallbackModel.generateContentStream(prompt).collect { chunk ->
+                        val delta = chunk.text
+                        if (!delta.isNullOrEmpty()) buf.append(delta)
+                    }
+                    buf.toString()
+                }
+            }
+
+            if (jsonRaw.isBlank()) {
+                return Result.failure(IllegalStateException("Modelul AI a returnat un răspuns gol."))
+            }
+
+            val root = JSONObject(jsonRaw)
+            val validPackages = visibleApps.map { it.packageName }.toSet()
+            val rawAccent = root.optString("accentHex", "#38BDF8").trim()
+            val safeAccent = if (Regex("^#[0-9A-Fa-f]{6}$").matches(rawAccent)) rawAccent else "#38BDF8"
+            val dock = buildList {
+                val arr = root.optJSONArray("dockPackages")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val p = arr.optString(i)
+                        if (p in validPackages && p !in this) add(p)
+                    }
+                }
+            }.take(4)
+            val pinned = buildList {
+                val arr = root.optJSONArray("pinnedPackages")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val p = arr.optString(i)
+                        if (p in validPackages && p !in this) add(p)
+                    }
+                }
+            }.take(12)
+
+            Result.success(
+                AiPersonalizationResult(
+                    themeMode = ThemeMode.fromRaw(root.optString("themeMode", currentSettings.themeMode)).name,
+                    activeIconStyle = IconStyle.fromRaw(root.optString("activeIconStyle", currentSettings.activeIconStyle)).name,
+                    gridColumns = root.optLong("gridColumns", currentSettings.gridColumns).coerceIn(3L, 6L),
+                    iconScale = root.optDouble("iconScale", currentSettings.iconScale).coerceIn(0.85, 1.20),
+                    showHomeLabels = root.optBoolean("showHomeLabels", currentSettings.showHomeLabels),
+                    showSearchBar = root.optBoolean("showSearchBar", currentSettings.showSearchBar),
+                    batterySaverGlass = root.optBoolean("batterySaverGlass", currentSettings.batterySaverGlass),
+                    accentHex = safeAccent,
+                    glassOpacity = root.optDouble("glassOpacity", 0.36).coerceIn(0.20, 0.75),
+                    blurIntensity = root.optLong("blurIntensity", 18L).coerceIn(6L, 26L),
+                    focusProfile = com.example.launcher.FocusProfile.fromRaw(root.optString("focusProfile", "ALL")).name,
+                    dockPackages = dock,
+                    pinnedPackages = pinned,
+                    explanationRo = root.optString("explanationRo", "Setări ajustate după obiceiurile și preferințele tale.").take(260),
+                    isLocalPreset = false
+                )
+            )
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(Exception("Configurarea Gemini AI a expirat. Încearcă din nou."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Gemini personalization failed", e)
+            val rawMsg = e.localizedMessage.orEmpty()
+            val friendly = if ("app check" in rawMsg.lowercase()) {
+                Exception("Gemini AI cere verificare App Check (activă doar în AI Studio). Poți folosi „Preset local inteligent” mai jos pentru ajustare instantă offline.")
+            } else {
+                e
+            }
+            Result.failure(friendly)
         }
     }
 }

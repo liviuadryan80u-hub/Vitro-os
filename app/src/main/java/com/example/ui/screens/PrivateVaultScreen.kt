@@ -32,6 +32,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,12 +71,16 @@ fun PrivateVaultScreen(
     biometricLabel: String,
     unlocked: Boolean,
     iconStyle: IconStyle,
+    secretVaultCode: String = "",
+    failedAttempts: Int = 0,
     onUnlockSuccess: () -> Unit,
     onLockNow: () -> Unit,
     onClose: () -> Unit,
     onToggleHidden: (String) -> Unit,
     onToggleLocked: (String) -> Unit,
     onUpdateVaultConfig: (VaultConfig) -> Unit,
+    onSetSecretCode: (String) -> Unit = {},
+    onVerifySecretCode: (String) -> Boolean = { false },
     onLaunchApp: (InstalledApp) -> Unit
 ) {
     BackHandler(onBack = onClose)
@@ -79,6 +88,14 @@ fun PrivateVaultScreen(
     val context = LocalContext.current
     val glass = LocalGlassConfig.current
     var authError by remember { mutableStateOf<String?>(null) }
+    var vaultQuery by remember { mutableStateOf("") }
+    var pinInput by remember { mutableStateOf("") }
+    var newPinDraft by remember(secretVaultCode) { mutableStateOf(secretVaultCode) }
+    val filteredVaultApps = remember(allApps, vaultQuery) {
+        val q = vaultQuery.trim().lowercase()
+        val base = allApps.sortedBy { it.label.lowercase() }
+        if (q.isEmpty()) base else base.filter { it.label.lowercase().contains(q) }
+    }
 
     val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_vault_glass) else null
 
@@ -183,6 +200,46 @@ fun PrivateVaultScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.vault_unlock_button), style = MaterialTheme.typography.labelLarge)
                         }
+
+                        if (secretVaultCode.isNotBlank()) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = pinInput,
+                                    onValueChange = { pinInput = it.filter(Char::isDigit).take(6) },
+                                    placeholder = { Text("Cod secret (4–6 cifre)") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = {
+                                        if (onVerifySecretCode(pinInput)) {
+                                            pinInput = ""
+                                            authError = null
+                                        } else {
+                                            authError = "Cod secret incorect."
+                                        }
+                                    },
+                                    enabled = pinInput.length >= 4
+                                ) {
+                                    Text("Intră")
+                                }
+                            }
+                        }
+
+                        if (failedAttempts >= 3) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Atenție: $failedAttempts încercări eșuate înregistrate.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
             } else {
@@ -220,10 +277,80 @@ fun PrivateVaultScreen(
                                 onCheckedChange = { onUpdateVaultConfig(vaultConfig.copy(disguiseIcon = it)) }
                             )
                         }
+                        Text("Blocare automată", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val options = listOf(0L to "Imediat", 30L to "30s", 60L to "60s", 300L to "5 min")
+                            items(options, key = { it.first }) { (sec, label) ->
+                                val active = vaultConfig.autoLockSeconds == sec
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (active) glass.accent.copy(alpha = 0.25f)
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                        )
+                                        .clickable { onUpdateVaultConfig(vaultConfig.copy(autoLockSeconds = sec)) }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (active) glass.accent else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        Text("Cod secret discret (opțional)", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = "Tastează acest cod în Căutare globală pentru a deschide Seiful instant.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = newPinDraft,
+                                onValueChange = { newPinDraft = it.filter(Char::isDigit).take(6) },
+                                placeholder = { Text("4–6 cifre") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = { onSetSecretCode(newPinDraft) },
+                                enabled = newPinDraft.isBlank() || newPinDraft.length in 4..6
+                            ) {
+                                Text(if (newPinDraft.isBlank()) "Șterge" else "Salvează")
+                            }
+                        }
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
+
+                OutlinedTextField(
+                    value = vaultQuery,
+                    onValueChange = { vaultQuery = it },
+                    placeholder = { Text("Caută aplicații în seif…") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = glass.accent) },
+                    trailingIcon = {
+                        if (vaultQuery.isNotEmpty()) {
+                            IconButton(onClick = { vaultQuery = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Șterge")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("vault_search_input")
+                )
+
+                Spacer(Modifier.height(10.dp))
 
                 Text(
                     text = "Aplicații ascunse (${vaultConfig.hiddenPackages.size}) & blocate (${vaultConfig.lockedPackages.size})",
@@ -237,7 +364,7 @@ fun PrivateVaultScreen(
                     contentPadding = PaddingValues(bottom = 24.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(allApps, key = { it.packageName }) { app ->
+                    items(filteredVaultApps, key = { it.packageName }) { app ->
                         val isHidden = app.packageName in vaultConfig.hiddenPackages
                         val isLocked = app.packageName in vaultConfig.lockedPackages
                         GlassSurface(
@@ -252,7 +379,7 @@ fun PrivateVaultScreen(
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                StyledAppIcon(app.icon, app.label, iconStyle, 40.dp)
+                                StyledAppIcon(app.icon, app.label, iconStyle, 40.dp, preRendered = app.iconBitmap)
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(app.label, style = MaterialTheme.typography.titleMedium)

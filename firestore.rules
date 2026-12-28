@@ -39,13 +39,15 @@ service cloud.firestore {
         data.themeMode in ['ADAPTIVE', 'DAY', 'NIGHT'] &&
         data.activeIconStyle in ['LIQUID_GLASS', 'FROSTED_MONO', 'VIVID_SQUIRCLE', 'MINIMAL_OUTLINE'] &&
         (!('iconPackPackage' in data) || (data.iconPackPackage is string && data.iconPackPackage.size() <= 200)) &&
-        data.gridColumns is int && data.gridColumns >= 4 && data.gridColumns <= 5 &&
+        data.gridColumns is int && data.gridColumns >= 3 && data.gridColumns <= 6 &&
         data.gridRows is int && data.gridRows >= 5 && data.gridRows <= 6 &&
-        data.iconScale is number && data.iconScale >= 0.8 && data.iconScale <= 1.25 &&
+        data.iconScale is number && data.iconScale >= 0.75 && data.iconScale <= 1.30 &&
         data.batterySaverGlass is bool &&
         data.autoDailyTheme is bool &&
         data.showNotificationBadges is bool &&
         data.showSmartWidgets is bool &&
+        (!('showHomeLabels' in data) || data.showHomeLabels is bool) &&
+        (!('showSearchBar' in data) || data.showSearchBar is bool) &&
         isStringList(data.dockPackages, 6) &&
         isStringList(data.pinnedPackages, 30) &&
         (!('customWallpaperUri' in data) || (data.customWallpaperUri is string && data.customWallpaperUri.size() <= 1000)) &&
@@ -68,7 +70,7 @@ service cloud.firestore {
     function isValidGesture(data, userId) {
       return data.userId == userId &&
         data.trigger in ['SWIPE_UP', 'SWIPE_DOWN', 'DOUBLE_TAP', 'PINCH_IN', 'TWO_FINGER_SWIPE_UP'] &&
-        data.action in ['OPEN_DRAWER', 'GLOBAL_SEARCH', 'OPEN_VAULT', 'THEME_STUDIO', 'AI_ORGANIZE', 'TOGGLE_NIGHT', 'NONE'] &&
+        data.action in ['OPEN_DRAWER', 'GLOBAL_SEARCH', 'OPEN_VAULT', 'THEME_STUDIO', 'AI_ORGANIZE', 'LOCAL_SORT', 'TOGGLE_NIGHT', 'NONE'] &&
         data.enabled is bool &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -78,7 +80,7 @@ service cloud.firestore {
       return data.userId == userId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
         isStringList(data.packages, 40) &&
-        data.source in ['MANUAL', 'GEMINI_AI'] &&
+        data.source in ['MANUAL', 'LOCAL', 'GEMINI_AI'] &&
         data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -111,13 +113,13 @@ service cloud.firestore {
       allow get: if isOwner(userId) && isValidId(settingId);
       allow create: if isOwner(userId) && isValidId(settingId) &&
         incoming().keys().hasAll(['userId', 'themeMode', 'activeIconStyle', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'dockPackages', 'pinnedPackages', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['userId', 'themeMode', 'activeIconStyle', 'iconPackPackage', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'dockPackages', 'pinnedPackages', 'customWallpaperUri', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'themeMode', 'activeIconStyle', 'iconPackPackage', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'showHomeLabels', 'showSearchBar', 'dockPackages', 'pinnedPackages', 'customWallpaperUri', 'createdAt', 'updatedAt']) &&
         isValidSettings(incoming(), userId);
       allow update: if isOwner(userId) && isValidId(settingId) &&
         isValidSettings(incoming(), userId) &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['themeMode', 'activeIconStyle', 'iconPackPackage', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'dockPackages', 'pinnedPackages', 'customWallpaperUri', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['themeMode', 'activeIconStyle', 'iconPackPackage', 'gridColumns', 'gridRows', 'iconScale', 'batterySaverGlass', 'autoDailyTheme', 'showNotificationBadges', 'showSmartWidgets', 'showHomeLabels', 'showSearchBar', 'dockPackages', 'pinnedPackages', 'customWallpaperUri', 'updatedAt']);
       allow delete: if isOwner(userId) && isValidId(settingId);
     }
 

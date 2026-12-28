@@ -69,12 +69,48 @@ jobs:
             echo "mode=repo" >> "$GITHUB_OUTPUT"
           elif [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             echo "Decoding debug.keystore from GitHub secret DEBUG_KEYSTORE_BASE64"
-            if ! printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > debug.keystore; then
-              echo "::error::DEBUG_KEYSTORE_BASE64 is not valid Base64. Copy the exact contents of debug.keystore.base64 from AI Studio."
-              exit 1
-            fi
+            python3 - <<'PY'
+          import base64
+          import os
+          import re
+          import sys
+
+          raw = os.environ.get("DEBUG_KEYSTORE_BASE64", "")
+          # Strip BOM, surrounding quotes, and all Unicode whitespace inserted by mobile editors
+          cleaned = raw.lstrip("\ufeff").strip().strip("\"'")
+          cleaned = re.sub(r"\s+", "", cleaned)
+          # Normalize URL-safe Base64 just in case
+          cleaned = cleaned.replace("-", "+").replace("_", "/")
+
+          bad = sorted(set(re.findall(r"[^A-Za-z0-9+/=]", cleaned)))
+          if bad:
+              hint = "Looks like JSON (google-services.json) was pasted into DEBUG_KEYSTORE_BASE64." if "{" in bad else (
+                  "Looks like a SHA fingerprint was pasted instead of debug.keystore.base64." if ":" in bad else
+                  f"Contains unexpected characters (count={len(bad)})."
+              )
+              print(f"::error::DEBUG_KEYSTORE_BASE64 is not valid Base64 (length={len(cleaned)}). {hint}")
+              sys.exit(1)
+
+          # Auto-pad if trailing '=' padding got dropped during selection
+          pad = len(cleaned) % 4
+          if pad == 1:
+              print(f"::error::DEBUG_KEYSTORE_BASE64 looks truncated (length={len(cleaned)}). Re-copy the entire contents of debug.keystore.base64.")
+              sys.exit(1)
+          elif pad:
+              cleaned += "=" * (4 - pad)
+
+          try:
+              data = base64.b64decode(cleaned, validate=True)
+          except Exception:
+              print(f"::error::DEBUG_KEYSTORE_BASE64 failed Base64 decoding (length={len(cleaned)}). Re-copy the full contents of debug.keystore.base64.")
+              sys.exit(1)
+
+          with open("debug.keystore", "wb") as f:
+              f.write(data)
+          print(f"Decoded debug.keystore ({len(data)} bytes, secret hidden).")
+          PY
             if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
-              echo "::error::Decoded DEBUG_KEYSTORE_BASE64 is invalid or missing alias androiddebugkey."
+              echo "::error::Decoded DEBUG_KEYSTORE_BASE64 is invalid or missing alias androiddebugkey. Make sure you copied the full debug.keystore.base64 file."
               exit 1
             fi
             echo "Keystore secret verified successfully (fingerprint hidden)."
@@ -105,16 +141,28 @@ jobs:
           import os
           import sys
 
-          raw = os.environ.get("GOOGLE_SERVICES_JSON", "").strip()
+          raw = os.environ.get("GOOGLE_SERVICES_JSON", "").lstrip("\ufeff").strip()
+          normalized = (
+              raw.replace("\u00a0", " ")
+                 .replace("\u201c", '"')
+                 .replace("\u201d", '"')
+                 .replace("\u2018", "'")
+                 .replace("\u2019", "'")
+          )
           data = None
+          json_err = ""
           try:
-              data = json.loads(raw)
-          except Exception:
+              data = json.loads(normalized)
+          except Exception as e:
+              json_err = f"{e.__class__.__name__}: {str(e)[:80]}"
               try:
-                  decoded = base64.b64decode("".join(raw.split())).decode("utf-8")
+                  b64_clean = "".join(normalized.split())
+                  decoded = base64.b64decode(b64_clean).decode("utf-8").lstrip("\ufeff")
                   data = json.loads(decoded)
               except Exception:
-                  print("::error::GOOGLE_SERVICES_JSON is neither valid JSON nor valid Base64-encoded JSON. Copy the full contents of app/google-services.json from AI Studio.")
+                  starts_ok = normalized.startswith("{")
+                  ends_ok = normalized.endswith("}")
+                  print(f"::error::GOOGLE_SERVICES_JSON is not valid JSON (length={len(normalized)}, starts_with_brace={starts_ok}, ends_with_brace={ends_ok}, error={json_err}). Re-copy the full file from Samsung Internet/Chrome.")
                   sys.exit(1)
 
           project_id = str(data.get("project_info", {}).get("project_id", "")).strip()

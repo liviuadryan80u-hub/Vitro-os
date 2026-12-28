@@ -2,6 +2,7 @@ package com.example.launcher
 
 import android.graphics.drawable.Drawable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.ImageBitmap
 
 @Immutable
 data class InstalledApp(
@@ -10,6 +11,7 @@ data class InstalledApp(
     val label: String,
     val category: String,
     val icon: Drawable?,
+    val iconBitmap: ImageBitmap? = null,
     val habitScore: Double = 0.0,
     val notificationCount: Int = 0
 )
@@ -39,3 +41,91 @@ data class DeviceStatus(
     val hasUsageStatsAccess: Boolean = false,
     val biometricCapabilityLabel: String = "Indisponibil"
 )
+
+@Immutable
+data class AppShortcutInfo(
+    val id: String,
+    val packageName: String,
+    val label: String,
+    val iconBitmap: ImageBitmap? = null
+)
+
+enum class FocusProfile(
+    val labelRo: String,
+    val descriptionRo: String,
+    val accentHex: String,
+    val preferredKeywords: List<String>
+) {
+    ALL("Toate", "Afișează toate aplicațiile", "#38BDF8", emptyList()),
+    HOME("Acasă", "Media, social și relaxare", "#34D399", listOf("youtube", "whatsapp", "instagram", "netflix", "spotify", "foto", "camera", "galerie")),
+    WORK("Muncă", "Mail, notițe și utilitare", "#60A5FA", listOf("mail", "gmail", "docs", "sheets", "drive", "calendar", "note", "calculator", "chrome", "files", "fișiere")),
+    EVENING("Seară", "Lumină calmă și media", "#A78BFA", listOf("youtube", "spotify", "netflix", "max", "camera", "music", "book", "reddit")),
+    DRIVE("Condus", "Hărți, telefon și muzică", "#FB923C", listOf("maps", "waze", "uber", "bolt", "telefon", "phone", "dialer", "spotify", "music"));
+
+    companion object {
+        fun fromRaw(raw: String): FocusProfile =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: ALL
+    }
+}
+
+@Immutable
+data class QuickNoteItem(
+    val id: String,
+    val text: String,
+    val completed: Boolean = false,
+    val createdAtMs: Long = System.currentTimeMillis()
+)
+
+@Immutable
+data class MediaTrackState(
+    val title: String = "",
+    val artist: String = "",
+    val packageName: String = "",
+    val isPlaying: Boolean = false,
+    val hasActiveController: Boolean = false
+)
+
+@Immutable
+data class CountdownEvent(
+    val id: String,
+    val title: String,
+    val targetDateMs: Long
+)
+
+@Immutable
+data class UsageSummaryItem(
+    val packageName: String,
+    val label: String,
+    val minutesToday: Int
+)
+
+@Immutable
+data class CalendarEventItem(
+    val id: Long,
+    val title: String,
+    val startMs: Long,
+    val allDay: Boolean
+)
+
+@Immutable
+data class VitroExtrasState(
+    val focusProfile: FocusProfile = FocusProfile.ALL,
+    val notes: List<QuickNoteItem> = emptyList(),
+    val pinnedFolderIds: List<String> = emptyList(),
+    val secretVaultCode: String = "",
+    val failedVaultAttempts: Int = 0,
+    val useDynamicWallpaperPalette: Boolean = false,
+    val dynamicAccentHex: String = "",
+    val nativeWidgetIds: List<Int> = emptyList(),
+    val nativeWidgetIdsOnHome: List<Int> = emptyList(),
+    val nativeWidgetHeights: Map<Int, Int> = emptyMap(),
+    val customAppLabels: Map<String, String> = emptyMap(),
+    val folderAccentHexes: Map<String, String> = emptyMap(),
+    val pageTitles: Map<Int, String> = emptyMap(),
+    val countdowns: List<CountdownEvent> = emptyList(),
+    val oneHandMode: Boolean = false,
+    val showGlassPill: Boolean = true,
+    val hapticsEnabled: Boolean = true,
+    val autoDriveBluetooth: Boolean = false
+)
+

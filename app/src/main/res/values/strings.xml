@@ -5,7 +5,7 @@
     <string name="auth_subtitle">Experiență fluidă zi și noapte, organizare inteligentă cu Gemini AI și backup automat în cloud.</string>
     <string name="sign_in_google">Sign in with Google</string>
     <string name="sign_out">Deconectare</string>
-    <string name="search_placeholder">Caută aplicații, calculează (ex. 24*7) sau web…</string>
+    <string name="search_placeholder">Caută…</string>
     <string name="drawer_title">Aplicații</string>
     <string name="vault_title">Seif Privat</string>
     <string name="vault_subtitle">Protejat cu amprentă și recunoaștere facială</string>

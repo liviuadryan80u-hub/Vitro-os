@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,24 +23,36 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,9 +66,11 @@ import com.example.data.IconStyle
 import com.example.data.LauncherSettings
 import com.example.launcher.InstalledApp
 import com.example.ui.components.AppIconItem
+import com.example.ui.components.StyledAppIcon
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppDrawerOverlay(
@@ -68,6 +83,9 @@ fun AppDrawerOverlay(
     onClose: () -> Unit,
     onOpenSearch: () -> Unit,
     onOrganizeAi: () -> Unit,
+    onLocalSort: () -> Unit,
+    onCreateFolder: (String, List<String>) -> Unit,
+    onOpenFolder: (AppFolder) -> Unit,
     onDeleteFolder: (String) -> Unit,
     onLaunchApp: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp) -> Unit
@@ -75,17 +93,43 @@ fun AppDrawerOverlay(
     BackHandler(onBack = onClose)
 
     val glass = LocalGlassConfig.current
+    val scope = rememberCoroutineScope()
+    val gridState = rememberLazyGridState()
     val iconStyle = IconStyle.fromRaw(settings.activeIconStyle)
-    val cols = settings.gridColumns.toInt().coerceIn(4, 5)
-    val iconSize = (52f * settings.iconScale.toFloat()).coerceIn(44f, 64f).dp
+    val cols = settings.gridColumns.toInt().coerceIn(3, 6)
+    val iconSize = (52f * settings.iconScale.toFloat()).coerceIn(38f, 68f).dp
 
     var selectedTab by remember { mutableStateOf("SMART") } // SMART, FOLDERS, ALL
-    val sortedApps = remember(visibleApps, selectedTab) {
+    var selectedCategory by remember { mutableStateOf("Toate") }
+    var showCreateFolderDialog by remember { mutableStateOf(false) }
+
+    val availableCategories = remember(visibleApps) {
+        val cats = visibleApps.map { it.category }.distinct().sorted()
+        listOf("Toate") + cats
+    }
+
+    val sortedApps = remember(visibleApps, selectedTab, selectedCategory) {
         when (selectedTab) {
-            "SMART" -> visibleApps.sortedByDescending { it.habitScore }
+            "SMART" -> {
+                val base = if (selectedCategory == "Toate") visibleApps
+                else visibleApps.filter { it.category == selectedCategory }
+                base.sortedByDescending { it.habitScore }
+            }
             else -> visibleApps.sortedBy { it.label.lowercase() }
         }
     }
+
+    val alphabetIndex = remember(sortedApps, selectedTab) {
+        if (selectedTab != "ALL") emptyList()
+        else sortedApps
+            .mapIndexedNotNull { idx, app ->
+                val ch = app.label.trim().firstOrNull()?.uppercaseChar() ?: return@mapIndexedNotNull null
+                val letter = if (ch.isLetter()) ch.toString() else "#"
+                letter to idx
+            }
+            .distinctBy { it.first }
+    }
+
     val byPkg = remember(visibleApps) { visibleApps.associateBy { it.packageName } }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -109,6 +153,16 @@ fun AppDrawerOverlay(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Row {
+                    IconButton(
+                        onClick = { showCreateFolderDialog = true },
+                        modifier = Modifier.testTag("drawer_new_folder_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CreateNewFolder,
+                            contentDescription = "Folder nou",
+                            tint = glass.accent
+                        )
+                    }
                     IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("drawer_search_button")) {
                         Icon(
                             imageVector = Icons.Rounded.Search,
@@ -139,49 +193,137 @@ fun AppDrawerOverlay(
 
             Spacer(Modifier.height(10.dp))
 
-            Button(
-                onClick = onOrganizeAi,
-                enabled = !aiLoading,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = glass.accent.copy(alpha = 0.24f),
-                    contentColor = MaterialTheme.colorScheme.onBackground
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("drawer_ai_organize_button")
+            // Dual action row: fast offline local smart sort + live Gemini AI
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (aiLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = glass.accent
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Gemini AI grupează aplicațiile…", style = MaterialTheme.typography.labelLarge)
-                } else {
+                Button(
+                    onClick = {
+                        onLocalSort()
+                        selectedTab = "FOLDERS"
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = glass.accent.copy(alpha = 0.28f),
+                        contentColor = MaterialTheme.colorScheme.onBackground
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("drawer_local_sort_button")
+                ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.Category,
                         contentDescription = null,
                         tint = glass.accent,
                         modifier = Modifier.size(18.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.ai_organize_button), style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Sortează local", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+
+                OutlinedButton(
+                    onClick = onOrganizeAi,
+                    enabled = !aiLoading,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("drawer_ai_organize_button")
+                ) {
+                    if (aiLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = glass.accent
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Analiză…", style = MaterialTheme.typography.labelLarge)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = glass.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Gemini AI", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
                 }
             }
 
             if (!aiError.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = aiError,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
+                GlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    tintColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                ) {
+                    Text(
+                        text = aiError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
             }
 
-            Spacer(Modifier.height(12.dp))
+            if (selectedTab == "SMART" && availableCategories.size > 2) {
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(availableCategories, key = { it }) { cat ->
+                        val active = selectedCategory == cat
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (active) glass.accent.copy(alpha = 0.24f)
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                )
+                                .clickable { selectedCategory = cat }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = cat,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (selectedTab == "ALL" && alphabetIndex.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(alphabetIndex, key = { it.first }) { (letter, targetIdx) ->
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
+                                .clickable {
+                                    scope.launch {
+                                        gridState.animateScrollToItem(targetIdx)
+                                    }
+                                }
+                                .padding(horizontal = 11.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = letter,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = glass.accent
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
 
             if (selectedTab == "FOLDERS") {
                 if (folders.isEmpty()) {
@@ -191,13 +333,13 @@ fun AppDrawerOverlay(
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
-                                text = "Niciun folder smart încă",
+                                text = "Niciun folder încă",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Apasă „Optimizează cu Gemini AI” pentru a crea automat foldere contextuale bazate pe obiceiurile tale.",
+                                text = "Apasă „Sortează local” pentru grupare instantă offline sau pictograma de folder nou din dreapta sus.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -211,7 +353,9 @@ fun AppDrawerOverlay(
                         items(folders, key = { it.id.ifBlank { it.name } }) { folder ->
                             val folderApps = folder.packages.mapNotNull { byPkg[it] }
                             GlassSurface(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenFolder(folder) },
                                 shape = RoundedCornerShape(24.dp)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
@@ -228,7 +372,11 @@ fun AppDrawerOverlay(
                                             )
                                             Spacer(Modifier.width(8.dp))
                                             Text(
-                                                text = if (folder.source == "GEMINI_AI") "AI" else "MANUAL",
+                                                text = when (folder.source) {
+                                                    "GEMINI_AI" -> "AI"
+                                                    "LOCAL" -> "LOCAL"
+                                                    else -> "MANUAL"
+                                                },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = glass.accent
                                             )
@@ -264,6 +412,7 @@ fun AppDrawerOverlay(
                 }
             } else {
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Fixed(cols),
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -286,6 +435,109 @@ fun AppDrawerOverlay(
             }
         }
     }
+
+    if (showCreateFolderDialog) {
+        CreateFolderDialog(
+            visibleApps = visibleApps,
+            iconStyle = iconStyle,
+            onDismiss = { showCreateFolderDialog = false },
+            onConfirm = { name, selectedPkgs ->
+                onCreateFolder(name, selectedPkgs)
+                showCreateFolderDialog = false
+                selectedTab = "FOLDERS"
+            }
+        )
+    }
+}
+
+@Composable
+private fun CreateFolderDialog(
+    visibleApps: List<InstalledApp>,
+    iconStyle: IconStyle,
+    onDismiss: () -> Unit,
+    onConfirm: (String, List<String>) -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    var name by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("") }
+    val selected = remember { mutableStateListOf<String>() }
+
+    val shownApps = remember(visibleApps, filter) {
+        val q = filter.trim().lowercase()
+        val sorted = visibleApps.sortedBy { it.label.lowercase() }
+        if (q.isEmpty()) sorted else sorted.filter { it.label.lowercase().contains(q) }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Folder nou") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nume folder") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("folder_name_input")
+                )
+                OutlinedTextField(
+                    value = filter,
+                    onValueChange = { filter = it },
+                    label = { Text("Filtrează aplicații (${selected.size} selectate)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(shownApps, key = { it.packageName }) { app ->
+                        val isPicked = app.packageName in selected
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    if (isPicked) selected.remove(app.packageName)
+                                    else if (selected.size < 40) selected.add(app.packageName)
+                                }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StyledAppIcon(app.icon, app.label, iconStyle, 32.dp, preRendered = app.iconBitmap)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = app.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = if (isPicked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (isPicked) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(name, selected.toList()) },
+                enabled = name.isNotBlank() && selected.isNotEmpty(),
+                modifier = Modifier.testTag("folder_create_confirm")
+            ) {
+                Text("Creează")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Anulează")
+            }
+        }
+    )
 }
 
 @Composable
@@ -298,6 +550,7 @@ private fun DrawerFilterChip(
     val glass = LocalGlassConfig.current
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
             .background(
                 if (selected) glass.accent.copy(alpha = 0.25f)
