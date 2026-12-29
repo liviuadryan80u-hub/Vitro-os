@@ -115,8 +115,8 @@ fun GlassPillBar(
 
     GlassSurface(
         shape = RoundedCornerShape(50),
-        elevatedAlphaBoost = if (expanded) 0.10f else if (glass.isDarkGlass) 0.08f else 0.02f,
-        tintColor = if (glass.isDarkGlass) glass.accent.copy(alpha = 0.26f) else null,
+        elevatedAlphaBoost = if (expanded) 0.18f else 0.12f,
+        tintColor = if (glass.isDarkGlass) glass.accent.copy(alpha = 0.20f) else null,
         modifier = modifier
             .widthIn(max = 216.dp)
             .clickable(onClick = onToggleExpanded)
@@ -312,7 +312,7 @@ fun GlassPillExpandedCard(
                             else -> "Redare media activă"
                         },
                         style = MaterialTheme.typography.labelLarge,
-                        color = glass.accent,
+                        color = glass.accentText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -322,7 +322,7 @@ fun GlassPillExpandedCard(
                         Text(
                             text = "Șterge tot",
                             style = MaterialTheme.typography.labelMedium,
-                            color = glass.accent,
+                            color = glass.accentText,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .clickable { onClearAllNotifications() }
@@ -380,7 +380,7 @@ fun GlassPillExpandedCard(
                     Text(
                         text = formatTimerDuration(timer, nowMs),
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                        color = glass.accent
+                        color = glass.accentText
                     )
                 }
             }

@@ -45,9 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -151,14 +156,14 @@ fun GlassFeedPage(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = "Căutare globală",
-                    tint = glass.accent,
+                    tint = glass.accentText,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "Caută aplicații sau întreabă Gemini AI…",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -166,7 +171,7 @@ fun GlassFeedPage(
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
-                    tint = glass.accent,
+                    tint = glass.accentText,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -181,17 +186,29 @@ fun GlassFeedPage(
         )
 
         // Focus Profile selector
-        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.06f) {
+        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.10f) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Mod Focus activ: ${activeProfile.labelRo}", style = MaterialTheme.typography.titleMedium)
                 Text(
                     activeProfile.descriptionRo,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f)
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0.0f to Color.Black,
+                                    0.86f to Color.Black,
+                                    1.0f to Color.Transparent
+                                ),
+                                blendMode = BlendMode.DstIn
+                            )
+                        }
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -203,9 +220,9 @@ fun GlassFeedPage(
                                 .clip(RoundedCornerShape(50))
                                 .background(
                                     when {
-                                        selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.30f else 0.24f)
-                                        !glass.isDarkGlass -> Color.White.copy(alpha = 0.36f)
-                                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                                        selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.34f else 0.24f)
+                                        !glass.isDarkGlass -> Color.White.copy(alpha = 0.56f)
+                                        else -> Color.White.copy(alpha = 0.12f)
                                     }
                                 )
                                 .clickable { onSelectProfile(profile) }
@@ -216,16 +233,17 @@ fun GlassFeedPage(
                             Text(
                                 text = profile.labelRo,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) glass.accent else MaterialTheme.colorScheme.onSurface
+                                color = if (selected) glass.accentText else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
+                    Spacer(Modifier.width(12.dp))
                 }
             }
         }
 
         // Mini Media Player card
-        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.04f) {
+        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.09f) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -283,7 +301,7 @@ fun GlassFeedPage(
                         Icon(
                             imageVector = if (mediaState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (mediaState.isPlaying) "Pauză" else "Redare",
-                            tint = glass.accent
+                            tint = glass.accentText
                         )
                     }
                     IconButton(
@@ -298,7 +316,7 @@ fun GlassFeedPage(
         }
 
         // Quick Notes / Mini Todo card
-        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.04f) {
+        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.09f) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Notițe rapide & Mini Todo", style = MaterialTheme.typography.titleMedium)
                 Row(
@@ -325,7 +343,7 @@ fun GlassFeedPage(
                         },
                         modifier = Modifier.testTag("quick_note_add_button")
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Adaugă notiță", tint = glass.accent)
+                        Icon(Icons.Rounded.Add, contentDescription = "Adaugă notiță", tint = glass.accentText)
                     }
                 }
                 if (notes.isEmpty()) {
@@ -424,7 +442,7 @@ fun GlassFeedPage(
         }
 
         // Notification digest
-        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.04f) {
+        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.10f) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -432,7 +450,7 @@ fun GlassFeedPage(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Notifications, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Notifications, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Rezumat notificări (${notifications.size})", style = MaterialTheme.typography.titleMedium)
                     }
@@ -440,7 +458,7 @@ fun GlassFeedPage(
                         Text(
                             text = "Activează",
                             style = MaterialTheme.typography.labelLarge,
-                            color = glass.accent,
+                            color = glass.accentText,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .clickable(onClick = onGrantNotifications)
@@ -460,10 +478,10 @@ fun GlassFeedPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                                 .padding(10.dp)
                         ) {
-                            Text(n.appName, style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                            Text(n.appName, style = MaterialTheme.typography.labelSmall, color = glass.accentText)
                             Text(n.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (n.text.isNotBlank()) {
                                 Text(

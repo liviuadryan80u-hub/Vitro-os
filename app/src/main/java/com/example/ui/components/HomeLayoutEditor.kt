@@ -155,7 +155,7 @@ fun HomeEditToolbar(
                 )
                 EditQuickPill(
                     icon = Icons.Rounded.Widgets,
-                    label = "Widgeturi",
+                    label = "Widget",
                     tag = "edit_open_widgets_button",
                     onClick = onOpenWidgets,
                     modifier = Modifier.weight(1f)
@@ -260,16 +260,20 @@ fun EditableHomeBlockWrapper(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = if (scalePercent != null) "$title • $scalePercent%" else title,
-                style = MaterialTheme.typography.labelMedium,
-                color = glass.accent,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 6.dp)
-            )
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = if (glass.isDarkGlass) 0.78f else 0.86f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = if (scalePercent != null) "$title • $scalePercent%" else title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)

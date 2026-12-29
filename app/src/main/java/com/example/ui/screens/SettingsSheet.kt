@@ -401,8 +401,8 @@ fun SettingsSheet(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(
-                                    if (activeTab == idx) glass.accent.copy(alpha = 0.25f)
-                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+                                    if (activeTab == idx) glass.accent.copy(alpha = if (glass.isDarkGlass) 0.34f else 0.24f)
+                                    else MaterialTheme.colorScheme.surface.copy(alpha = if (glass.isDarkGlass) 0.56f else 0.72f)
                                 )
                                 .clickable { activeTab = idx }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -411,7 +411,7 @@ fun SettingsSheet(
                             Text(
                                 text = tabs[idx],
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (activeTab == idx) glass.accent else MaterialTheme.colorScheme.onSurface
+                                color = if (activeTab == idx) glass.accentText else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -455,7 +455,7 @@ fun SettingsSheet(
                                     ) {
                                         VisualPresetCard(
                                             title = "Ultra Minimal",
-                                            subtitle = "Aerisit, fără text",
+                                            subtitle = "Aerisit, curat",
                                             icon = Icons.Rounded.Tune,
                                             colors = listOf(Color(0xFF93C5FD), Color(0xFFE2E8F0)),
                                             tag = "preset_ultra_minimal",
@@ -464,7 +464,7 @@ fun SettingsSheet(
                                         )
                                         VisualPresetCard(
                                             title = "Neon Night",
-                                            subtitle = "Întunecat, cyan",
+                                            subtitle = "Contrast ridicat",
                                             icon = Icons.Rounded.DarkMode,
                                             colors = listOf(Color(0xFF0F172A), Color(0xFF06B6D4)),
                                             tag = "preset_neon_night",
@@ -473,7 +473,7 @@ fun SettingsSheet(
                                         )
                                         VisualPresetCard(
                                             title = "Crystal Day",
-                                            subtitle = "Alb clar, contrast",
+                                            subtitle = "Luminos, clar",
                                             icon = Icons.Rounded.LightMode,
                                             colors = listOf(Color(0xFFFFFFFF), Color(0xFF38BDF8)),
                                             tag = "preset_crystal_day",
@@ -1384,7 +1384,7 @@ fun SettingsSheet(
                                         Text("Resetează la setările implicite")
                                     }
                                     Text(
-                                        text = "VitroOS v1.8.5 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.8.6 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1467,7 +1467,7 @@ private fun VisualPresetCard(
             text = subtitle,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }

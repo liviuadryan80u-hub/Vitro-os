@@ -219,13 +219,13 @@ fun GlassClockHeader(
                         Text(
                             text = "${weatherState.cityName} • ${weatherState.conditionLabel}",
                             style = MaterialTheme.typography.labelLarge,
-                            color = glass.accent
+                            color = glass.accentText
                         )
                         IconButton(onClick = onRefreshWeather) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = "Actualizează vremea",
-                                tint = glass.accent,
+                                tint = glass.accentText,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -399,12 +399,16 @@ fun SmartWidgetStack(
     val glass = LocalGlassConfig.current
     var activeTab by remember { mutableStateOf(0) } // 0=AI Focus, 1=Notificări, 2=Sistem
     val innerPad = (10f * compactScale).coerceIn(7f, 16f).dp
+    val cardInk = if (glass.isDarkGlass) Color(0xFFF8FAFC) else Color(0xFF040914)
 
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        elevatedAlphaBoost = 0.08f
+        elevatedAlphaBoost = 0.14f
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides cardInk
+        ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val isNarrow = maxWidth < 250.dp
             val maxRecApps = if (maxWidth < 210.dp) 2 else if (maxWidth < 280.dp) 3 else 4
@@ -485,6 +489,7 @@ fun SmartWidgetStack(
                 }
             }
         }
+        }
     }
 }
 
@@ -496,15 +501,16 @@ private fun WidgetTabChip(
     onClick: () -> Unit
 ) {
     val glass = LocalGlassConfig.current
+    val chipInk = if (glass.isDarkGlass) Color(0xFFF8FAFC) else Color(0xFF040914)
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
             .background(
                 when {
-                    selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.24f else 0.14f)
-                    !glass.isDarkGlass -> Color.White.copy(alpha = 0.22f)
-                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                    selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.34f else 0.24f)
+                    !glass.isDarkGlass -> Color.White.copy(alpha = 0.56f)
+                    else -> Color.White.copy(alpha = 0.12f)
                 }
             )
             .clickable(onClick = onClick)
@@ -515,7 +521,7 @@ private fun WidgetTabChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) glass.accent else MaterialTheme.colorScheme.onSurface
+            color = if (selected) glass.accentText else chipInk
         )
     }
 }
@@ -532,6 +538,8 @@ private fun AiFocusWidgetBody(
     onLaunchApp: (InstalledApp) -> Unit
 ) {
     val glass = LocalGlassConfig.current
+    val primaryInk = if (glass.isDarkGlass) Color(0xFFF8FAFC) else Color(0xFF040914)
+    val secondaryInk = if (glass.isDarkGlass) Color(0xFFE2E8F0) else Color(0xFF1E293B)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -545,13 +553,13 @@ private fun AiFocusWidgetBody(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .background(glass.accent.copy(alpha = 0.2f)),
+                    .background(glass.accent.copy(alpha = if (glass.isDarkGlass) 0.28f else 0.20f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
-                    tint = glass.accent,
+                    tint = glass.accentText,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -565,7 +573,7 @@ private fun AiFocusWidgetBody(
                         else -> "Organizare inteligentă pregătită"
                     },
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = primaryInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -579,7 +587,7 @@ private fun AiFocusWidgetBody(
                     color = if (!aiError.isNullOrBlank()) {
                         if (glass.isDarkGlass) Color(0xFFFF8A9B) else Color(0xFFB91C1C)
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        secondaryInk
                     },
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -600,8 +608,8 @@ private fun AiFocusWidgetBody(
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
                             .background(
-                                if (glass.isDarkGlass) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-                                else Color.White.copy(alpha = 0.24f)
+                                if (glass.isDarkGlass) Color.White.copy(alpha = 0.10f)
+                                else Color.White.copy(alpha = 0.56f)
                             )
                             .clickable { onLaunchApp(app) }
                             .padding(6.dp),
@@ -624,7 +632,7 @@ private fun AiFocusWidgetBody(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
-                        .background(glass.accent.copy(alpha = if (glass.isDarkGlass) 0.20f else 0.14f))
+                        .background(glass.accent.copy(alpha = if (glass.isDarkGlass) 0.30f else 0.22f))
                         .clickable(onClick = onLocalSort)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("widget_local_sort_button"),
@@ -633,14 +641,14 @@ private fun AiFocusWidgetBody(
                     Icon(
                         imageVector = Icons.Rounded.Category,
                         contentDescription = "Sortează local",
-                        tint = glass.accent,
+                        tint = glass.accentText,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
                         text = "Local",
                         style = MaterialTheme.typography.labelMedium,
-                        color = glass.accent
+                        color = glass.accentText
                     )
                 }
             }
@@ -781,7 +789,7 @@ private fun SystemPulseWidgetBody(deviceStatus: DeviceStatus) {
             Text(
                 text = "${deviceStatus.batteryPercent}%",
                 style = MaterialTheme.typography.labelSmall,
-                color = glass.accent
+                color = glass.accentText
             )
         }
         LinearProgressIndicator(

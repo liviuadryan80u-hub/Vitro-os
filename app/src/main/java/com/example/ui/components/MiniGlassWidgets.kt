@@ -159,7 +159,7 @@ fun MiniGlassWidgetStack(
     var cdTitle by remember { mutableStateOf("") }
     var cdDays by remember { mutableStateOf("7") }
 
-    GlassSurface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.05f) {
+    GlassSurface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.10f) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -223,7 +223,7 @@ fun MiniGlassWidgetStack(
                                     Column {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text(item.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${item.minutesToday} min", style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                                            Text("${item.minutesToday} min", style = MaterialTheme.typography.labelSmall, color = glass.accentText)
                                         }
                                         LinearProgressIndicator(
                                             progress = { (item.minutesToday.toFloat() / maxMins.toFloat()).coerceIn(0.05f, 1f) },
@@ -312,7 +312,7 @@ fun MiniGlassWidgetStack(
                                     val daysLeft = ((cd.targetDateMs - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L)
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text(cd.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
-                                        Text("în $daysLeft zile", style = MaterialTheme.typography.labelMedium, color = glass.accent)
+                                        Text("în $daysLeft zile", style = MaterialTheme.typography.labelMedium, color = glass.accentText)
                                         IconButton(onClick = { onDeleteCountdown(cd.id) }) {
                                             Icon(Icons.Rounded.DeleteOutline, contentDescription = "Șterge", modifier = Modifier.size(16.dp))
                                         }

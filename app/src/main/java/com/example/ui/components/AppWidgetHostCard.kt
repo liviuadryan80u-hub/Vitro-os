@@ -246,7 +246,7 @@ fun NativeAppWidgetCard(
             GlassSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                elevatedAlphaBoost = 0.04f
+                elevatedAlphaBoost = 0.10f
             ) {
                 Row(
                     modifier = Modifier
@@ -256,7 +256,7 @@ fun NativeAppWidgetCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Widgets, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Widgets, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Widgeturi Android", style = MaterialTheme.typography.titleMedium)
                     }
@@ -267,8 +267,8 @@ fun NativeAppWidgetCard(
                                     .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(50))
                                     .background(
-                                        if (editingWidgets) glass.accent.copy(alpha = 0.24f)
-                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                                        if (editingWidgets) glass.accent.copy(alpha = if (glass.isDarkGlass) 0.34f else 0.24f)
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
                                     )
                                     .clickable { editingWidgets = !editingWidgets }
                                     .padding(horizontal = 11.dp, vertical = 7.dp)
@@ -278,14 +278,14 @@ fun NativeAppWidgetCard(
                                 Icon(
                                     imageVector = if (editingWidgets) Icons.Rounded.Check else Icons.Rounded.Edit,
                                     contentDescription = if (editingWidgets) "Termină editarea" else "Editează widgeturile",
-                                    tint = glass.accent,
+                                    tint = glass.accentText,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     text = if (editingWidgets) "Gata" else "Editează",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (editingWidgets) glass.accent else MaterialTheme.colorScheme.onSurface
+                                    color = if (editingWidgets) glass.accentText else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -293,7 +293,7 @@ fun NativeAppWidgetCard(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
-                                .background(glass.accent.copy(alpha = 0.18f))
+                                .background(glass.accent.copy(alpha = if (glass.isDarkGlass) 0.32f else 0.22f))
                                 .clickable {
                                     widgetError = null
                                     showPicker = true
@@ -302,9 +302,9 @@ fun NativeAppWidgetCard(
                                 .testTag("add_native_widget_button"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = glass.accent, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Adaugă", style = MaterialTheme.typography.labelMedium, color = glass.accent)
+                            Text("Adaugă", style = MaterialTheme.typography.labelMedium, color = glass.accentText)
                         }
                     }
                 }

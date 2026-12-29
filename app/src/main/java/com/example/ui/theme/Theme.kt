@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 data class GlassVisualConfig(
     val isDarkGlass: Boolean = true,
     val accent: Color = CyanGlow,
+    val accentText: Color = Color(0xFFBAE6FD),
     val glassOpacity: Float = 0.36f,
     val blurIntensity: Int = 18,
     val batterySaverGlass: Boolean = false,
@@ -62,6 +63,7 @@ fun VitroOSTheme(
     content: @Composable () -> Unit
 ) {
     val resolvedAccent = if (darkTheme) accentColor else ensureDayContrastAccent(accentColor)
+    val resolvedAccentText = readableAccentOnGlass(accentColor, isDarkGlass = darkTheme)
     val colorScheme = if (darkTheme) {
         darkColorScheme(
             primary = resolvedAccent,
@@ -71,11 +73,11 @@ fun VitroOSTheme(
             tertiary = EmeraldPulse,
             error = OpalCoral,
             background = ObsidianBg,
-            onBackground = NightTextPrimary,
+            onBackground = Color(0xFFF8FAFC),
             surface = ObsidianSurface,
-            onSurface = NightTextPrimary,
+            onSurface = Color(0xFFF8FAFC),
             surfaceVariant = ObsidianSurfaceVariant,
-            onSurfaceVariant = NightTextSecondary,
+            onSurfaceVariant = Color(0xFFE2E8F0),
             outline = NightOutline
         )
     } else {
@@ -99,6 +101,7 @@ fun VitroOSTheme(
     val glassConfig = GlassVisualConfig(
         isDarkGlass = darkTheme,
         accent = resolvedAccent,
+        accentText = resolvedAccentText,
         glassOpacity = glassOpacity.coerceIn(0.14f, 0.90f),
         blurIntensity = if (batterySaverGlass) 0 else blurIntensity.coerceIn(0, 28),
         batterySaverGlass = batterySaverGlass,
