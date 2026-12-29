@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -86,7 +87,7 @@ fun QuickActionsBar(
                 tag = "quick_action_torch"
             )
             QuickActionTile(Icons.Rounded.CameraAlt, "Cameră", false, onOpenCamera, "quick_action_camera")
-            QuickActionTile(Icons.Rounded.Calculate, "Caută", false, onOpenSearch, "quick_action_search")
+            QuickActionTile(Icons.Rounded.Search, "Caută", false, onOpenSearch, "quick_action_search")
             QuickActionTile(Icons.Rounded.Settings, "Setări", false, onOpenSettings, "quick_action_settings")
         }
     }

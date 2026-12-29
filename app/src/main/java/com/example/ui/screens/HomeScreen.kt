@@ -36,13 +36,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -65,11 +63,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.example.R
 import com.example.data.AppFolder
 import com.example.data.DailyThemeConfig
 import com.example.data.GestureTrigger
@@ -81,9 +77,11 @@ import com.example.launcher.DeviceStatus
 import com.example.launcher.FocusProfile
 import com.example.launcher.InstalledApp
 import com.example.launcher.LiveNotificationItem
+import com.example.launcher.LiveTimerItem
 import com.example.launcher.MediaTrackState
 import com.example.launcher.UsageSummaryItem
 import com.example.launcher.VitroExtrasState
+import com.example.launcher.WeatherState
 import com.example.ui.components.AddAppToSlotSheet
 import com.example.ui.components.AppIconItem
 import com.example.ui.components.EditableHomeBlockWrapper
@@ -94,6 +92,7 @@ import com.example.ui.components.GlassPillExpandedCard
 import com.example.ui.components.HomeEditToolbar
 import com.example.ui.components.NativeAppWidgetCard
 import com.example.ui.components.SmartWidgetStack
+import com.example.ui.components.StyledAppIcon
 import com.example.ui.theme.GlassFillDay
 import com.example.ui.theme.GlassFillNight
 import com.example.ui.theme.GlassSurface
@@ -117,10 +116,13 @@ fun HomeScreen(
     aiLoading: Boolean,
     aiError: String?,
     notifications: List<LiveNotificationItem>,
+    liveTimers: List<LiveTimerItem> = emptyList(),
+    weatherState: WeatherState = WeatherState(),
     deviceStatus: DeviceStatus,
     statusBanner: String?,
     vaultDisguised: Boolean = false,
     onDismissBanner: () -> Unit,
+    onRefreshWeather: () -> Unit = {},
     onGesture: (GestureTrigger) -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -161,6 +163,8 @@ fun HomeScreen(
     onOpenFolder: (AppFolder) -> Unit,
     onToggleBatterySaver: () -> Unit,
     onGrantNotifications: () -> Unit,
+    onDismissNotification: (String) -> Unit = {},
+    onClearAllNotifications: () -> Unit = {},
     onLaunchApp: (InstalledApp) -> Unit,
     onAppLongClick: (InstalledApp) -> Unit,
     modifier: Modifier = Modifier
@@ -179,8 +183,10 @@ fun HomeScreen(
     var selectedSlot by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var addAppTargetSlot by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
-    LaunchedEffect(notifications.isEmpty()) {
-        if (notifications.isEmpty()) pillExpanded = false
+    val pillHasActivity = notifications.isNotEmpty() || liveTimers.isNotEmpty() || mediaState.hasActiveController
+
+    LaunchedEffect(pillHasActivity) {
+        if (!pillHasActivity) pillExpanded = false
     }
 
     val focusFilteredApps = remember(visibleApps, extras.focusProfile) {
@@ -272,7 +278,7 @@ fun HomeScreen(
 
     val dockApps = remember(settings.dockPackages, focusFilteredApps, visibleApps) {
         val docked = settings.dockPackages.mapNotNull { appsByPackage[it] }
-        if (docked.isNotEmpty()) docked.take(4) else focusFilteredApps.sortedByDescending { it.habitScore }.take(4)
+        if (docked.isNotEmpty()) docked.take(5) else focusFilteredApps.sortedByDescending { it.habitScore }.take(4)
     }
 
     val visibleHomeBlocks = remember(
@@ -448,11 +454,12 @@ fun HomeScreen(
                         .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (extras.showGlassPill && notifications.isNotEmpty()) {
+                    if (extras.showGlassPill && pillHasActivity) {
                         GlassPillBar(
                             mediaState = mediaState,
                             deviceStatus = deviceStatus,
                             notifications = notifications,
+                            liveTimers = liveTimers,
                             torchOn = torchOn,
                             onMediaPlayPause = onMediaPlayPause,
                             onMediaNext = onMediaNext,
@@ -663,6 +670,8 @@ fun HomeScreen(
                                                 todayTheme = todayTheme,
                                                 deviceStatus = deviceStatus,
                                                 batterySaverGlass = settings.batterySaverGlass,
+                                                weatherState = weatherState,
+                                                onRefreshWeather = onRefreshWeather,
                                                 onToggleBatterySaver = onToggleBatterySaver,
                                                 onClockLongClick = onOpenVault,
                                                 clockScale = clockScale,
@@ -733,40 +742,105 @@ fun HomeScreen(
 
                                     "PINNED_FOLDERS" -> {
                                         EditableHomeBlockWrapper(
-                                            title = "Foldere Home",
+                                            title = "Foldere inteligente",
                                             editMode = editHomeMode,
                                             canMoveUp = canMoveUp,
                                             canMoveDown = canMoveDown,
                                             onMoveUp = { onMoveHomeBlock("PINNED_FOLDERS", -1, visibleHomeBlocks) },
                                             onMoveDown = { onMoveHomeBlock("PINNED_FOLDERS", +1, visibleHomeBlocks) }
                                         ) {
-                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 items(pinnedFolders, key = { it.id }) { folder ->
                                                     val folderTint = extras.folderAccentHexes[folder.id]
                                                         ?.let { parseHexColor(it) } ?: glass.accent
+                                                    val primaryApp = folder.packages.firstNotNullOfOrNull { appsByPackage[it] }
+                                                    var folderDragY by remember(folder.id) { mutableFloatStateOf(0f) }
+                                                    var folderSwipeHandled by remember(folder.id) { mutableStateOf(false) }
+
                                                     GlassSurface(
-                                                        shape = RoundedCornerShape(16.dp),
+                                                        shape = RoundedCornerShape(20.dp),
+                                                        tintColor = folderTint.copy(alpha = 0.16f),
                                                         modifier = Modifier
                                                             .minimumInteractiveComponentSize()
-                                                            .clickable { onOpenFolder(folder) }
+                                                            .pointerInput(folder.id) {
+                                                                detectVerticalDragGestures(
+                                                                    onDragStart = {
+                                                                        folderDragY = 0f
+                                                                        folderSwipeHandled = false
+                                                                    },
+                                                                    onDragEnd = {
+                                                                        if (!folderSwipeHandled && folderDragY < -24f) {
+                                                                            onOpenFolder(folder)
+                                                                        }
+                                                                        folderDragY = 0f
+                                                                        folderSwipeHandled = false
+                                                                    },
+                                                                    onDragCancel = {
+                                                                        folderDragY = 0f
+                                                                        folderSwipeHandled = false
+                                                                    },
+                                                                    onVerticalDrag = { change, dragAmount ->
+                                                                        if (dragAmount < 0f || folderDragY < 0f) {
+                                                                            folderDragY += dragAmount
+                                                                            change.consume()
+                                                                            if (!folderSwipeHandled && folderDragY < -36f) {
+                                                                                folderSwipeHandled = true
+                                                                                onOpenFolder(folder)
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                )
+                                                            }
+                                                            .combinedClickable(
+                                                                onClick = {
+                                                                    if (primaryApp != null) onLaunchApp(primaryApp)
+                                                                    else onOpenFolder(folder)
+                                                                },
+                                                                onLongClick = { onOpenFolder(folder) }
+                                                            )
+                                                            .testTag("smart_folder_stack_${folder.id}")
                                                     ) {
                                                         Row(
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.Folder,
-                                                                contentDescription = null,
-                                                                tint = folderTint,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                            Spacer(Modifier.width(6.dp))
-                                                            Text(
-                                                                text = folder.name,
-                                                                style = MaterialTheme.typography.labelLarge,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
+                                                            if (primaryApp != null) {
+                                                                StyledAppIcon(
+                                                                    drawable = primaryApp.icon,
+                                                                    label = primaryApp.label,
+                                                                    iconStyle = iconStyle,
+                                                                    size = 34.dp,
+                                                                    preRendered = primaryApp.iconBitmap,
+                                                                    foregroundBitmap = primaryApp.foregroundBitmap,
+                                                                    monochromeBitmap = primaryApp.monochromeBitmap
+                                                                )
+                                                            } else {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.Folder,
+                                                                    contentDescription = null,
+                                                                    tint = folderTint,
+                                                                    modifier = Modifier.size(22.dp)
+                                                                )
+                                                            }
+                                                            Spacer(Modifier.width(9.dp))
+                                                            Column {
+                                                                Text(
+                                                                    text = folder.name,
+                                                                    style = MaterialTheme.typography.labelLarge,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                Text(
+                                                                    text = if (primaryApp != null) {
+                                                                        "↑ ${folder.packages.size} apl."
+                                                                    } else {
+                                                                        "Folder gol"
+                                                                    },
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = folderTint,
+                                                                    maxLines = 1
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -900,94 +974,87 @@ fun HomeScreen(
                 }
             }
 
-            if (settings.showSearchBar && pagerState.currentPage > 0) {
+            // Floating Liquid Glass Dock (no drawer button; swipe up from bottom of dock opens App Drawer)
+            var dockDragY by remember { mutableFloatStateOf(0f) }
+            var dockSwipeHandled by remember { mutableStateOf(false) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(wallpaperPeek, editHomeMode) {
+                        if (!wallpaperPeek) {
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    dockDragY = 0f
+                                    dockSwipeHandled = false
+                                },
+                                onDragEnd = {
+                                    if (!dockSwipeHandled && dockDragY < -40f) {
+                                        onOpenDrawer()
+                                    }
+                                    dockDragY = 0f
+                                    dockSwipeHandled = false
+                                },
+                                onDragCancel = {
+                                    dockDragY = 0f
+                                    dockSwipeHandled = false
+                                },
+                                onVerticalDrag = { change, dragAmount ->
+                                    if (dragAmount < 0f || dockDragY < 0f) {
+                                        dockDragY += dragAmount
+                                        change.consume()
+                                        if (!dockSwipeHandled && dockDragY < -72f) {
+                                            dockSwipeHandled = true
+                                            onOpenDrawer()
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 GlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClick = onOpenSearch)
-                        .testTag("home_search_pill"),
-                    shape = RoundedCornerShape(50),
-                    elevatedAlphaBoost = 0.12f
+                        .testTag("home_dock_surface"),
+                    shape = RoundedCornerShape(26.dp),
+                    elevatedAlphaBoost = 0.14f
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 7.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = "Căutare globală",
-                            tint = glass.accent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.search_placeholder),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(
-                                imageVector = Icons.Rounded.Apps,
-                                contentDescription = "Deschide sertarul",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp)
+                        dockApps.forEach { app ->
+                            AppIconItem(
+                                app = app,
+                                iconStyle = iconStyle,
+                                iconSize = (iconSize.value * 0.90f).dp,
+                                showLabel = false,
+                                showBadge = settings.showNotificationBadges,
+                                locked = app.packageName in lockedPackages,
+                                onClick = { onLaunchApp(app) },
+                                onLongClick = { onAppLongClick(app) }
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-            }
-
-            // Floating Liquid Glass Dock
-            GlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                elevatedAlphaBoost = 0.14f
-            ) {
-                Row(
+                Spacer(Modifier.height(5.dp))
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    dockApps.forEach { app ->
-                        AppIconItem(
-                            app = app,
-                            iconStyle = iconStyle,
-                            iconSize = (iconSize.value * 0.90f).dp,
-                            showLabel = false,
-                            showBadge = settings.showNotificationBadges,
-                            locked = app.packageName in lockedPackages,
-                            onClick = { onLaunchApp(app) },
-                            onLongClick = { onAppLongClick(app) }
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenDrawer,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(glass.accent.copy(alpha = 0.24f))
-                            .testTag("home_drawer_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Apps,
-                            contentDescription = "Sertar aplicații",
-                            tint = glass.accent,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f))
+                        .testTag("dock_swipe_handle")
+                )
             }
         }
 
-        // Floating expanded notification card rendered cleanly BELOW top bar buttons with dim backdrop scrim
-        if (pillExpanded && notifications.isNotEmpty() && !wallpaperPeek) {
+        // Floating expanded Live Island card rendered cleanly BELOW top bar buttons with dim backdrop scrim
+        if (pillExpanded && pillHasActivity && !wallpaperPeek) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1000,9 +1067,16 @@ fun HomeScreen(
             ) {
                 GlassPillExpandedCard(
                     notifications = notifications,
+                    liveTimers = liveTimers,
+                    mediaState = mediaState,
+                    onMediaPlayPause = onMediaPlayPause,
+                    onMediaPrev = onMediaPrev,
+                    onMediaNext = onMediaNext,
                     onOpenNotificationApp = { pkg ->
                         appsByPackage[pkg]?.let(onLaunchApp)
                     },
+                    onDismissNotification = onDismissNotification,
+                    onClearAllNotifications = onClearAllNotifications,
                     onDismiss = { pillExpanded = false },
                     modifier = Modifier
                         .align(Alignment.TopCenter)

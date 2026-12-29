@@ -4,6 +4,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,8 +49,11 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,11 +94,13 @@ fun FreeHomeGrid(
     val totalCells = (cols * rows).coerceAtLeast(cols)
     val cellHeight = iconSize + (if (showLabels) 30.dp else 12.dp)
 
+    val haptics = LocalHapticFeedback.current
     val slotBounds = remember(pageIndex, cols, rows) { mutableStateMapOf<Int, Rect>() }
     var gridBounds by remember { mutableStateOf<Rect?>(null) }
     var draggingFromSlot by remember { mutableStateOf<Int?>(null) }
     var dragFingerRoot by remember { mutableStateOf(Offset.Zero) }
     var hoverTargetSlot by remember { mutableStateOf<Int?>(null) }
+    val showGridGuides = editMode || draggingFromSlot != null
 
     Box(
         modifier = modifier
@@ -121,14 +128,14 @@ fun FreeHomeGrid(
                             targetValue = when {
                                 isDragHover -> glass.accent
                                 isSelected -> glass.accent
-                                editMode -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f)
+                                showGridGuides -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
                                 else -> androidx.compose.ui.graphics.Color.Transparent
                             },
                             label = "slot_border"
                         )
 
-                        val dragModifier = if (editMode && app != null) {
-                            Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
+                        val dragModifier = when {
+                            editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
                                 detectDragGestures(
                                     onDragStart = { localOffset ->
                                         val rect = slotBounds[slotIdx]
@@ -160,8 +167,75 @@ fun FreeHomeGrid(
                                     }
                                 )
                             }
-                        } else {
-                            Modifier
+                            !editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val startPos = down.position
+                                    var releasedEarly = false
+                                    var movedEarly = false
+
+                                    val timedOutInPlace = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                                            if (ch == null || !ch.pressed) {
+                                                releasedEarly = true
+                                                break
+                                            }
+                                            if ((ch.position - startPos).getDistance() > viewConfiguration.touchSlop) {
+                                                movedEarly = true
+                                                break
+                                            }
+                                        }
+                                        false
+                                    } ?: true
+
+                                    if (releasedEarly && !movedEarly) {
+                                        onLaunchApp(app)
+                                        return@awaitEachGesture
+                                    }
+                                    if (!timedOutInPlace) {
+                                        return@awaitEachGesture
+                                    }
+
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val rect = slotBounds[slotIdx]
+                                    draggingFromSlot = slotIdx
+                                    dragFingerRoot = (rect?.topLeft ?: Offset.Zero) + startPos
+                                    hoverTargetSlot = slotIdx
+                                    var hasDragged = false
+
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                                        if (ch == null || !ch.pressed) {
+                                            ch?.consume()
+                                            break
+                                        }
+                                        val delta = ch.positionChange()
+                                        if ((ch.position - startPos).getDistance() > viewConfiguration.touchSlop) {
+                                            hasDragged = true
+                                        }
+                                        ch.consume()
+                                        dragFingerRoot += delta
+                                        hoverTargetSlot = slotBounds.entries.firstOrNull { (_, rRect) ->
+                                            rRect.contains(dragFingerRoot)
+                                        }?.key
+                                    }
+
+                                    val from = draggingFromSlot
+                                    val to = hoverTargetSlot
+                                    draggingFromSlot = null
+                                    hoverTargetSlot = null
+
+                                    if (hasDragged && from != null && to != null && from != to) {
+                                        onDragMoveSlot(pageIndex, from, to)
+                                    } else if (!hasDragged) {
+                                        onAppLongClick(app)
+                                    }
+                                }
+                            }
+                            else -> Modifier
                         }
 
                         Box(
@@ -172,13 +246,13 @@ fun FreeHomeGrid(
                                     slotBounds[slotIdx] = coords.boundsInRoot()
                                 }
                                 .then(
-                                    if (editMode) {
+                                    if (showGridGuides) {
                                         Modifier
                                             .clip(RoundedCornerShape(18.dp))
                                             .background(
                                                 when {
-                                                    isDragHover || isSelected -> glass.accent.copy(alpha = 0.18f)
-                                                    app == null -> MaterialTheme.colorScheme.surface.copy(alpha = 0.14f)
+                                                    isDragHover || isSelected -> glass.accent.copy(alpha = 0.22f)
+                                                    app == null -> MaterialTheme.colorScheme.surface.copy(alpha = 0.16f)
                                                     else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.08f)
                                                 }
                                             )
@@ -187,7 +261,9 @@ fun FreeHomeGrid(
                                                 color = slotBorderColor,
                                                 shape = RoundedCornerShape(18.dp)
                                             )
-                                            .clickable { onTapSlotInEdit(pageIndex, slotIdx) }
+                                            .let { m ->
+                                                if (editMode) m.clickable { onTapSlotInEdit(pageIndex, slotIdx) } else m
+                                            }
                                     } else {
                                         Modifier
                                     }
@@ -210,6 +286,7 @@ fun FreeHomeGrid(
                                         showLabel = showLabels,
                                         showBadge = showBadges,
                                         locked = app.packageName in lockedPackages,
+                                        enablePointerClick = false,
                                         onClick = {
                                             if (editMode) onTapSlotInEdit(pageIndex, slotIdx)
                                             else onLaunchApp(app)
@@ -238,7 +315,7 @@ fun FreeHomeGrid(
                                         )
                                     }
                                 }
-                            } else if (editMode) {
+                            } else if (showGridGuides) {
                                 Box(
                                     modifier = Modifier
                                         .height(cellHeight)
@@ -248,7 +325,7 @@ fun FreeHomeGrid(
                                     Icon(
                                         imageVector = Icons.Rounded.Add,
                                         contentDescription = "Adaugă aplicație în căsuță",
-                                        tint = if (selectedSlot != null) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                        tint = if (isDragHover || selectedSlot != null) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }

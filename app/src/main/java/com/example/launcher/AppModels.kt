@@ -31,7 +31,39 @@ data class LiveNotificationItem(
     val appName: String,
     val title: String,
     val text: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val clearable: Boolean = true
+)
+
+@Immutable
+data class LiveTimerItem(
+    val key: String,
+    val packageName: String,
+    val appName: String,
+    val title: String,
+    val baseTimestampMs: Long,
+    val isCountDown: Boolean = false
+)
+
+@Immutable
+data class WeatherHourlyPoint(
+    val hourLabel: String,
+    val tempC: Int,
+    val weatherCode: Int
+)
+
+@Immutable
+data class WeatherState(
+    val loaded: Boolean = false,
+    val loading: Boolean = false,
+    val hasPermission: Boolean = false,
+    val cityName: String = "",
+    val currentTempC: Int = 0,
+    val weatherCode: Int = 0,
+    val conditionLabel: String = "",
+    val isDay: Boolean = true,
+    val hourly: List<WeatherHourlyPoint> = emptyList(),
+    val error: String? = null
 )
 
 @Immutable

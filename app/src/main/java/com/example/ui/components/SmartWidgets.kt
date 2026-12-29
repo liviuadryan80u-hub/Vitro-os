@@ -1,6 +1,10 @@
 package com.example.ui.components
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,13 +22,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Thunderstorm
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +64,7 @@ import com.example.data.VitroDefaults
 import com.example.launcher.DeviceStatus
 import com.example.launcher.InstalledApp
 import com.example.launcher.LiveNotificationItem
+import com.example.launcher.WeatherState
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
 import kotlinx.coroutines.delay
@@ -71,6 +82,8 @@ fun GlassClockHeader(
     todayTheme: DailyThemeConfig,
     deviceStatus: DeviceStatus,
     batterySaverGlass: Boolean,
+    weatherState: WeatherState = WeatherState(),
+    onRefreshWeather: () -> Unit = {},
     onToggleBatterySaver: () -> Unit,
     onClockLongClick: () -> Unit = {},
     clockScale: Float = 1.0f,
@@ -79,10 +92,18 @@ fun GlassClockHeader(
 ) {
     val glass = LocalGlassConfig.current
     var now by remember { mutableStateOf(Date()) }
+    var showHourlyForecast by remember { mutableStateOf(false) }
+
+    val locationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) onRefreshWeather()
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             now = Date()
-            delay(15_000L)
+            delay(2_000L)
         }
     }
     val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now) }
@@ -103,58 +124,194 @@ fun GlassClockHeader(
         blurRadius = 8f
     )
 
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (clockAlignment == "END") {
-            BatteryStatusBadge(
-                deviceStatus = deviceStatus,
-                batterySaverGlass = batterySaverGlass,
-                onToggleBatterySaver = onToggleBatterySaver
-            )
-            Spacer(Modifier.width(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (clockAlignment == "END") {
+                BatteryStatusBadge(
+                    deviceStatus = deviceStatus,
+                    batterySaverGlass = batterySaverGlass,
+                    onToggleBatterySaver = onToggleBatterySaver
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = onClockLongClick
+                    ),
+                horizontalAlignment = textAlignHoriz
+            ) {
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFeatureSettings = "tnum",
+                        fontSize = scaledSp,
+                        lineHeight = scaledSp * 1.04f,
+                        shadow = textShadow
+                    ),
+                    color = if (useLightText) Color.White else MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = dateText,
+                    style = MaterialTheme.typography.bodyMedium.copy(shadow = textShadow),
+                    color = if (useLightText) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                ClockWeatherPill(
+                    weatherState = weatherState,
+                    expanded = showHourlyForecast,
+                    onClick = {
+                        when {
+                            !weatherState.hasPermission -> locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                            weatherState.loaded -> showHourlyForecast = !showHourlyForecast
+                            else -> onRefreshWeather()
+                        }
+                    }
+                )
+            }
+
+            if (clockAlignment != "END") {
+                Spacer(Modifier.width(10.dp))
+                BatteryStatusBadge(
+                    deviceStatus = deviceStatus,
+                    batterySaverGlass = batterySaverGlass,
+                    onToggleBatterySaver = onToggleBatterySaver
+                )
+            }
         }
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(16.dp))
-                .combinedClickable(
-                    onClick = {},
-                    onLongClick = onClockLongClick
-                ),
-            horizontalAlignment = textAlignHoriz
+        AnimatedVisibility(visible = showHourlyForecast && weatherState.loaded && weatherState.hourly.isNotEmpty()) {
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                elevatedAlphaBoost = 0.06f
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${weatherState.cityName} • ${weatherState.conditionLabel}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = glass.accent
+                        )
+                        IconButton(onClick = onRefreshWeather) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "Actualizează vremea",
+                                tint = glass.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        weatherState.hourly.take(5).forEach { point ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = point.hourLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(
+                                    imageVector = weatherIconFor(point.weatherCode, weatherState.isDay),
+                                    contentDescription = null,
+                                    tint = glass.accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "${point.tempC}°",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClockWeatherPill(
+    weatherState: WeatherState,
+    expanded: Boolean,
+    onClick: () -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    GlassSurface(
+        shape = RoundedCornerShape(50),
+        elevatedAlphaBoost = 0.04f,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .testTag("clock_weather_pill")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text(
-                text = timeText,
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontFeatureSettings = "tnum",
-                    fontSize = scaledSp,
-                    lineHeight = scaledSp * 1.04f,
-                    shadow = textShadow
-                ),
-                color = if (useLightText) Color.White else MaterialTheme.colorScheme.onBackground
+            Icon(
+                imageVector = if (weatherState.loaded) weatherIconFor(weatherState.weatherCode, weatherState.isDay) else Icons.Rounded.WbSunny,
+                contentDescription = "Vreme live",
+                tint = glass.accent,
+                modifier = Modifier.size(14.dp)
             )
             Text(
-                text = dateText,
-                style = MaterialTheme.typography.bodyMedium.copy(shadow = textShadow),
-                color = if (useLightText) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                text = when {
+                    !weatherState.hasPermission -> "Activează meteo live"
+                    weatherState.loading && !weatherState.loaded -> "Se încarcă meteo…"
+                    weatherState.loaded -> "${weatherState.currentTempC}°C • ${weatherState.cityName}"
+                    else -> weatherState.error ?: "Actualizează meteo"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-
-        if (clockAlignment != "END") {
-            Spacer(Modifier.width(10.dp))
-            BatteryStatusBadge(
-                deviceStatus = deviceStatus,
-                batterySaverGlass = batterySaverGlass,
-                onToggleBatterySaver = onToggleBatterySaver
-            )
+            if (weatherState.loaded && weatherState.hourly.isNotEmpty()) {
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Ascunde prognoza" else "Arată prognoza orară",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
         }
     }
+}
+
+private fun weatherIconFor(code: Int, isDay: Boolean) = when (code) {
+    0 -> if (isDay) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay
+    1, 2, 3, 45, 48 -> Icons.Rounded.Cloud
+    in 51..67, in 80..82 -> Icons.Rounded.WaterDrop
+    in 71..77, in 85..86 -> Icons.Rounded.AcUnit
+    in 95..99 -> Icons.Rounded.Thunderstorm
+    else -> Icons.Rounded.Cloud
 }
 
 @Composable
@@ -199,7 +356,11 @@ private fun BatteryStatusBadge(
                 )
                 Spacer(Modifier.width(3.dp))
                 Text(
-                    text = if (batterySaverGlass) "ECO" else "FLUID",
+                    text = when {
+                        deviceStatus.charging -> "ÎNCARCĂ"
+                        batterySaverGlass -> "ECO"
+                        else -> "FLUID"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

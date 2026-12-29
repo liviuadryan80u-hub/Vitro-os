@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MusicNote
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -130,6 +132,45 @@ fun GlassFeedPage(
             style = MaterialTheme.typography.headlineMedium.copy(shadow = titleShadow),
             color = if (glass.useLightTextOnWallpaper) Color.White else MaterialTheme.colorScheme.onBackground
         )
+
+        // Search bar moved into Glass Feed cleanly
+        GlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenSearch)
+                .testTag("feed_search_pill"),
+            shape = RoundedCornerShape(50),
+            elevatedAlphaBoost = 0.08f
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = "Căutare globală",
+                    tint = glass.accent,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "Caută aplicații sau întreabă Gemini AI…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = glass.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
 
         QuickActionsBar(
             torchOn = torchOn,

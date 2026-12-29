@@ -1,6 +1,11 @@
 package com.example.viewmodel
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AiPersonalizationResult
@@ -34,6 +39,7 @@ import com.example.launcher.HapticHelper
 import com.example.launcher.IconPackInfo
 import com.example.launcher.InstalledApp
 import com.example.launcher.LiveNotificationItem
+import com.example.launcher.LiveTimerItem
 import com.example.launcher.LocalSmartOrganizer
 import com.example.launcher.MediaControllerHelper
 import com.example.launcher.MediaTrackState
@@ -41,6 +47,8 @@ import com.example.launcher.NotificationHub
 import com.example.launcher.UsageSummaryItem
 import com.example.launcher.UsageSummaryReader
 import com.example.launcher.VitroExtrasState
+import com.example.launcher.WeatherService
+import com.example.launcher.WeatherState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +83,8 @@ class LauncherViewModel(
     private val appManager: AppDiscoveryManager,
     private val aiService: GeminiAiService,
     private val extrasStore: LocalVitroExtrasStore = LocalVitroExtrasStore(appContext),
-    private val mediaHelper: MediaControllerHelper = MediaControllerHelper(appContext)
+    private val mediaHelper: MediaControllerHelper = MediaControllerHelper(appContext),
+    private val weatherService: WeatherService = WeatherService(appContext)
 ) : ViewModel() {
 
     private fun <T> safeCloudState(
@@ -145,6 +154,9 @@ class LauncherViewModel(
     private val _calendarEvents = MutableStateFlow<List<CalendarEventItem>>(emptyList())
     val calendarEvents: StateFlow<List<CalendarEventItem>> = _calendarEvents.asStateFlow()
 
+    private val _weatherState = MutableStateFlow(WeatherState(hasPermission = weatherService.hasLocationPermission()))
+    val weatherState: StateFlow<WeatherState> = _weatherState.asStateFlow()
+
     private val _aiPersonalizing = MutableStateFlow(false)
     val aiPersonalizing: StateFlow<Boolean> = _aiPersonalizing.asStateFlow()
 
@@ -176,8 +188,35 @@ class LauncherViewModel(
     private var hasInitialLoadStarted: Boolean = false
     private var refreshJob: Job? = null
     private var autoLockJob: Job? = null
+    private var telemetryReceiverRegistered: Boolean = false
+
+    private val telemetryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                        status == BatteryManager.BATTERY_STATUS_FULL
+                    val pct = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100)
+                    else _deviceStatus.value.batteryPercent
+                    _deviceStatus.value = _deviceStatus.value.copy(
+                        batteryPercent = pct,
+                        charging = charging
+                    )
+                }
+                Intent.ACTION_POWER_CONNECTED,
+                Intent.ACTION_POWER_DISCONNECTED,
+                Intent.ACTION_TIME_TICK -> {
+                    refreshLiveTelemetry()
+                }
+            }
+        }
+    }
 
     val liveNotifications: StateFlow<List<LiveNotificationItem>> = NotificationHub.notifications
+    val liveTimers: StateFlow<List<LiveTimerItem>> = NotificationHub.liveTimers
 
     private val customLabelsFlow = extrasState
         .map { it.customAppLabels }
@@ -204,6 +243,7 @@ class LauncherViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     init {
+        registerTelemetryReceiver()
         refreshSystemState()
         viewModelScope.launch {
             settingsState.collect { state ->
@@ -225,6 +265,57 @@ class LauncherViewModel(
         }
     }
 
+    private fun registerTelemetryReceiver() {
+        if (telemetryReceiverRegistered) return
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
+                addAction(Intent.ACTION_TIME_TICK)
+            }
+            ContextCompat.registerReceiver(
+                appContext,
+                telemetryReceiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            telemetryReceiverRegistered = true
+        } catch (_: Exception) {
+        }
+    }
+
+    fun refreshLiveTelemetry() {
+        viewModelScope.launch {
+            _deviceStatus.value = appManager.readDeviceStatus(BiometricAuthHelper.capabilityLabel(appContext))
+            refreshMediaState()
+            if (_deviceStatus.value.hasNotificationAccess) {
+                NotificationHub.requestRefresh(appContext)
+            }
+            refreshWeather(force = false)
+        }
+    }
+
+    fun refreshWeather(force: Boolean = false) {
+        viewModelScope.launch {
+            val hasPerm = weatherService.hasLocationPermission()
+            if (!hasPerm) {
+                _weatherState.value = WeatherState(hasPermission = false)
+                return@launch
+            }
+            _weatherState.value = _weatherState.value.copy(hasPermission = true, loading = true)
+            _weatherState.value = weatherService.fetchLiveWeather(force = force)
+        }
+    }
+
+    fun dismissNotification(key: String) {
+        NotificationHub.dismissNotification(key)
+    }
+
+    fun clearAllNotifications() {
+        NotificationHub.clearAllNotifications()
+    }
+
     fun refreshSystemState() {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
@@ -236,6 +327,7 @@ class LauncherViewModel(
             _rawApps.value = appManager.loadInstalledApps(packPkg)
             refreshMediaState()
             refreshUsageAndCalendar()
+            refreshWeather(force = false)
         }
     }
 
@@ -1209,6 +1301,13 @@ class LauncherViewModel(
 
     override fun onCleared() {
         autoLockJob?.cancel()
+        if (telemetryReceiverRegistered) {
+            try {
+                appContext.unregisterReceiver(telemetryReceiver)
+            } catch (_: Exception) {
+            }
+            telemetryReceiverRegistered = false
+        }
         super.onCleared()
     }
 }

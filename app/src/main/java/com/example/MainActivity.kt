@@ -31,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -175,6 +178,19 @@ private fun VitroLauncherHost(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, vm) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.refreshLiveTelemetry()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     val settingsState by vm.settingsState.collectAsStateWithLifecycle()
     val dailyThemesState by vm.dailyThemesState.collectAsStateWithLifecycle()
     val gesturesState by vm.gesturesState.collectAsStateWithLifecycle()
@@ -190,6 +206,8 @@ private fun VitroLauncherHost(
     val iconPacks by vm.iconPacks.collectAsStateWithLifecycle()
     val deviceStatus by vm.deviceStatus.collectAsStateWithLifecycle()
     val notifications by vm.liveNotifications.collectAsStateWithLifecycle()
+    val liveTimers by vm.liveTimers.collectAsStateWithLifecycle()
+    val weatherState by vm.weatherState.collectAsStateWithLifecycle()
     val overlay by vm.activeOverlay.collectAsStateWithLifecycle()
     val vaultUnlocked by vm.vaultUnlocked.collectAsStateWithLifecycle()
     val banner by vm.statusBanner.collectAsStateWithLifecycle()
@@ -294,10 +312,13 @@ private fun VitroLauncherHost(
                         aiLoading = aiLoading,
                         aiError = aiError,
                         notifications = notifications,
+                        liveTimers = liveTimers,
+                        weatherState = weatherState,
                         deviceStatus = deviceStatus,
                         statusBanner = banner,
                         vaultDisguised = vault.disguiseIcon,
                         onDismissBanner = vm::clearBanner,
+                        onRefreshWeather = { vm.refreshWeather(force = true) },
                         onGesture = vm::handleGesture,
                         onOpenDrawer = { vm.openOverlay(ActiveOverlay.DRAWER) },
                         onOpenSearch = { vm.openOverlay(ActiveOverlay.SEARCH) },
@@ -343,6 +364,8 @@ private fun VitroLauncherHost(
                             vm.updateSettings(settings.copy(batterySaverGlass = !settings.batterySaverGlass))
                         },
                         onGrantNotifications = vm::openNotificationSettings,
+                        onDismissNotification = vm::dismissNotification,
+                        onClearAllNotifications = vm::clearAllNotifications,
                         onLaunchApp = safeLaunchApp,
                         onAppLongClick = { contextMenuApp = it }
                     )

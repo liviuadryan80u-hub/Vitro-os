@@ -61,7 +61,8 @@ fun AppIconItem(
     locked: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enablePointerClick: Boolean = true
 ) {
     val haptics = LocalHapticFeedback.current
     val glass = LocalGlassConfig.current
@@ -69,11 +70,17 @@ fun AppIconItem(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongClick()
+            .then(
+                if (enablePointerClick) {
+                    Modifier.combinedClickable(
+                        onClick = onClick,
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onLongClick()
+                        }
+                    )
+                } else {
+                    Modifier
                 }
             )
             .padding(horizontal = 3.dp, vertical = 3.dp),
