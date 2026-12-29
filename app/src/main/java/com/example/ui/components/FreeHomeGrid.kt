@@ -9,14 +9,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,25 +47,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.example.data.IconStyle
 import com.example.launcher.InstalledApp
 import com.example.ui.theme.LocalGlassConfig
-import kotlin.math.roundToInt
 
 @androidx.compose.runtime.Immutable
 data class HomeDragState(
@@ -74,8 +73,10 @@ data class HomeDragState(
 )
 
 /**
- * True free-position Home grid supporting empty slots, cross-page drag-and-drop reordering,
- * tap-to-move/swap across slots & pages, and direct app insertion into any cell.
+ * Full-height, perfectly aligned One UI-style Home Grid:
+ * - Automatically spans 100% of remaining screen height down to the Dock.
+ * - Long-press & drag any app directly in normal mode (no DIY mode required) to ANY cell on any page.
+ * - Clean subtle cell outlines while dragging or editing (zero + / - clutter).
  */
 @Composable
 fun FreeHomeGrid(
@@ -83,7 +84,7 @@ fun FreeHomeGrid(
     slots: List<String>,
     appsByPackage: Map<String, InstalledApp>,
     cols: Int,
-    rows: Int,
+    maxRows: Int = 6,
     iconStyle: IconStyle,
     iconSize: Dp,
     showLabels: Boolean,
@@ -105,225 +106,220 @@ fun FreeHomeGrid(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
-    val totalCells = (cols * rows).coerceAtLeast(cols)
-    val cellHeight = iconSize + (if (showLabels) 30.dp else 12.dp)
-
     val haptics = LocalHapticFeedback.current
-    val localSlotBounds = remember(pageIndex, cols, rows) { mutableStateMapOf<Int, Rect>() }
+    val cellHeight = iconSize + (if (showLabels) 30.dp else 14.dp)
     val showGridGuides = editMode || activeDrag != null
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        for (r in 0 until rows) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                for (c in 0 until cols) {
-                    val slotIdx = r * cols + c
-                    val pkg = slots.getOrNull(slotIdx).orEmpty()
-                    val app = if (pkg.isNotBlank()) appsByPackage[pkg] else null
-                    val isSelected = selectedSlot == (pageIndex to slotIdx)
-                    val isDragSource = activeDrag?.fromPage == pageIndex && activeDrag.fromSlot == slotIdx
-                    val isDragHover = hoverTargetSlot == (pageIndex to slotIdx) && activeDrag != null && !isDragSource
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val autoRows = ((maxHeight.value + 6f) / (cellHeight.value + 10f))
+            .toInt()
+            .coerceIn(2, maxRows)
+        val lastOccupiedSlot = slots.indexOfLast { it.isNotBlank() }
+        val minNeededRows = if (lastOccupiedSlot >= 0) (lastOccupiedSlot / cols) + 1 else 2
+        val rows = autoRows.coerceAtLeast(minNeededRows.coerceAtMost(maxRows))
+        val totalCells = cols * rows
+        val localSlotBounds = remember(pageIndex, cols, rows) { mutableStateMapOf<Int, Rect>() }
 
-                    val slotBorderColor by animateColorAsState(
-                        targetValue = when {
-                            isDragHover -> glass.accent
-                            isSelected -> glass.accent
-                            showGridGuides -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
-                            else -> androidx.compose.ui.graphics.Color.Transparent
-                        },
-                        label = "slot_border"
-                    )
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            for (r in 0 until rows) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    for (c in 0 until cols) {
+                        val slotIdx = r * cols + c
+                        val pkg = slots.getOrNull(slotIdx).orEmpty()
+                        val app = if (pkg.isNotBlank()) appsByPackage[pkg] else null
+                        val isSelected = selectedSlot == (pageIndex to slotIdx)
+                        val isDragSource = activeDrag?.fromPage == pageIndex && activeDrag.fromSlot == slotIdx
+                        val isDragHover = hoverTargetSlot == (pageIndex to slotIdx) && activeDrag != null && !isDragSource
 
-                    val dragModifier = when {
-                        editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
-                            detectDragGestures(
-                                onDragStart = { localOffset ->
-                                    val rect = localSlotBounds[slotIdx]
-                                    if (rect != null) {
-                                        onStartDrag(pageIndex, slotIdx, app, rect.topLeft + localOffset)
+                        val slotBorderColor by animateColorAsState(
+                            targetValue = when {
+                                isDragHover || isSelected -> glass.accent
+                                showGridGuides -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+                                else -> Color.Transparent
+                            },
+                            label = "slot_border"
+                        )
+
+                        val dragModifier = when {
+                            editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
+                                detectDragGestures(
+                                    onDragStart = { localOffset ->
+                                        val rect = localSlotBounds[slotIdx]
+                                        if (rect != null) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onStartDrag(pageIndex, slotIdx, app, rect.topLeft + localOffset)
+                                        }
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        val rect = localSlotBounds[slotIdx]
+                                        if (rect != null) {
+                                            onUpdateDrag(rect.topLeft + change.position)
+                                        }
+                                    },
+                                    onDragEnd = { onEndDrag() },
+                                    onDragCancel = { onCancelDrag() }
+                                )
+                            }
+                            !editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val startPos = down.position
+                                    var releasedEarly = false
+                                    var movedEarly = false
+
+                                    val timedOutInPlace = withTimeoutOrNull(240L) {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                                            if (ch == null || !ch.pressed) {
+                                                releasedEarly = true
+                                                break
+                                            }
+                                            if ((ch.position - startPos).getDistance() > viewConfiguration.touchSlop) {
+                                                movedEarly = true
+                                                break
+                                            }
+                                        }
+                                        false
+                                    } ?: true
+
+                                    if (releasedEarly && !movedEarly) {
+                                        onLaunchApp(app)
+                                        return@awaitEachGesture
                                     }
-                                },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    val rect = localSlotBounds[slotIdx]
-                                    if (rect != null) {
-                                        onUpdateDrag(rect.topLeft + change.position)
+                                    if (!timedOutInPlace) {
+                                        return@awaitEachGesture
                                     }
-                                },
-                                onDragEnd = { onEndDrag() },
-                                onDragCancel = { onCancelDrag() }
-                            )
-                        }
-                        !editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val startPos = down.position
-                                var releasedEarly = false
-                                var movedEarly = false
 
-                                val timedOutInPlace = withTimeoutOrNull(280L) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val startRect = localSlotBounds[slotIdx]
+                                    var lastRootPos = (startRect?.topLeft ?: Offset.Zero) + startPos
+                                    onStartDrag(pageIndex, slotIdx, app, lastRootPos)
+                                    var hasDragged = false
+
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
                                         if (ch == null || !ch.pressed) {
-                                            releasedEarly = true
+                                            ch?.consume()
                                             break
                                         }
+                                        val delta = ch.positionChange()
                                         if ((ch.position - startPos).getDistance() > viewConfiguration.touchSlop) {
-                                            movedEarly = true
-                                            break
+                                            hasDragged = true
                                         }
+                                        ch.consume()
+                                        lastRootPos += delta
+                                        onUpdateDrag(lastRootPos)
                                     }
-                                    false
-                                } ?: true
 
-                                if (releasedEarly && !movedEarly) {
-                                    onLaunchApp(app)
-                                    return@awaitEachGesture
-                                }
-                                if (!timedOutInPlace) {
-                                    return@awaitEachGesture
-                                }
-
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                val startRect = localSlotBounds[slotIdx]
-                                var lastRootPos = (startRect?.topLeft ?: Offset.Zero) + startPos
-                                onStartDrag(pageIndex, slotIdx, app, lastRootPos)
-                                var hasDragged = false
-
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
-                                    if (ch == null || !ch.pressed) {
-                                        ch?.consume()
-                                        break
-                                    }
-                                    val delta = ch.positionChange()
-                                    if ((ch.position - startPos).getDistance() > viewConfiguration.touchSlop) {
-                                        hasDragged = true
-                                    }
-                                    ch.consume()
-                                    val currentRect = localSlotBounds[slotIdx]
-                                    lastRootPos = if (currentRect != null) {
-                                        currentRect.topLeft + ch.position
+                                    if (hasDragged) {
+                                        onEndDrag()
                                     } else {
-                                        lastRootPos + delta
+                                        onCancelDrag()
+                                        onAppLongClick(app)
                                     }
-                                    onUpdateDrag(lastRootPos)
-                                }
-
-                                if (hasDragged) {
-                                    onEndDrag()
-                                } else {
-                                    onCancelDrag()
-                                    onAppLongClick(app)
                                 }
                             }
+                            else -> Modifier
                         }
-                        else -> Modifier
-                    }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = cellHeight)
-                            .onGloballyPositioned { coords ->
-                                val rect = coords.boundsInRoot()
-                                localSlotBounds[slotIdx] = rect
-                                onRegisterSlotBounds(pageIndex, slotIdx, rect)
-                            }
-                            .then(
-                                if (showGridGuides) {
-                                    Modifier
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(
-                                            when {
-                                                isDragHover || isSelected -> glass.accent.copy(alpha = 0.22f)
-                                                app == null -> MaterialTheme.colorScheme.surface.copy(alpha = 0.16f)
-                                                else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.08f)
-                                            }
-                                        )
-                                        .border(
-                                            width = if (isSelected || isDragHover) 1.6.dp else 0.9.dp,
-                                            color = slotBorderColor,
-                                            shape = RoundedCornerShape(18.dp)
-                                        )
-                                        .let { m ->
-                                            if (editMode) m.clickable { onTapSlotInEdit(pageIndex, slotIdx) } else m
-                                        }
-                                } else {
-                                    Modifier
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .onGloballyPositioned { coords ->
+                                    val rect = coords.boundsInRoot()
+                                    localSlotBounds[slotIdx] = rect
+                                    onRegisterSlotBounds(pageIndex, slotIdx, rect)
                                 }
-                            )
-                            .then(dragModifier)
-                            .testTag("home_slot_${pageIndex}_$slotIdx"),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        if (app != null) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .alpha(if (isDragSource) 0.18f else 1f),
-                                contentAlignment = Alignment.TopCenter
-                            ) {
-                                AppIconItem(
-                                    app = app,
-                                    iconStyle = iconStyle,
-                                    iconSize = iconSize,
-                                    showLabel = showLabels,
-                                    showBadge = showBadges,
-                                    locked = app.packageName in lockedPackages,
-                                    enablePointerClick = false,
-                                    onClick = {
-                                        if (editMode) onTapSlotInEdit(pageIndex, slotIdx)
-                                        else onLaunchApp(app)
-                                    },
-                                    onLongClick = { onAppLongClick(app) }
+                                .then(
+                                    if (showGridGuides) {
+                                        Modifier
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(
+                                                when {
+                                                    isDragHover || isSelected -> glass.accent.copy(alpha = 0.22f)
+                                                    app == null -> MaterialTheme.colorScheme.surface.copy(alpha = 0.14f)
+                                                    else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.08f)
+                                                }
+                                            )
+                                            .border(
+                                                width = if (isSelected || isDragHover) 1.7.dp else 0.9.dp,
+                                                color = slotBorderColor,
+                                                shape = RoundedCornerShape(18.dp)
+                                            )
+                                            .let { m ->
+                                                if (editMode) m.clickable { onTapSlotInEdit(pageIndex, slotIdx) } else m
+                                            }
+                                    } else {
+                                        Modifier
+                                    }
                                 )
-                            }
-                            if (editMode) {
+                                .then(dragModifier)
+                                .testTag("home_slot_${pageIndex}_$slotIdx"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (app != null) {
                                 Box(
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .minimumInteractiveComponentSize()
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-                                        .border(1.dp, glass.accent.copy(alpha = 0.55f), CircleShape)
-                                        .clickable { onClearSlot(pageIndex, slotIdx) }
-                                        .testTag("clear_slot_${pageIndex}_$slotIdx"),
+                                        .fillMaxWidth()
+                                        .alpha(if (isDragSource) 0.18f else 1f),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Scoate de pe Home",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(13.dp)
+                                    AppIconItem(
+                                        app = app,
+                                        iconStyle = iconStyle,
+                                        iconSize = iconSize,
+                                        showLabel = showLabels,
+                                        showBadge = showBadges,
+                                        locked = app.packageName in lockedPackages,
+                                        enablePointerClick = false,
+                                        onClick = {
+                                            if (editMode) onTapSlotInEdit(pageIndex, slotIdx)
+                                            else onLaunchApp(app)
+                                        },
+                                        onLongClick = { onAppLongClick(app) }
                                     )
                                 }
-                            }
-                        } else if (showGridGuides) {
-                            Box(
-                                modifier = Modifier
-                                    .height(cellHeight)
-                                    .fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
+                                if (editMode) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .minimumInteractiveComponentSize()
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+                                            .border(1.dp, glass.accent.copy(alpha = 0.55f), CircleShape)
+                                            .clickable { onClearSlot(pageIndex, slotIdx) }
+                                            .testTag("clear_slot_${pageIndex}_$slotIdx"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Scoate de pe Home",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                    }
+                                }
+                            } else if (editMode) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = "Adaugă aplicație în căsuță",
-                                    tint = if (isDragHover || selectedSlot != null) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                    modifier = Modifier.size(20.dp)
+                                    imageVector = Icons.Rounded.Apps,
+                                    contentDescription = "Pune aplicație în căsuță",
+                                    tint = if (isDragHover || selectedSlot != null) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                        } else {
-                            // Empty space preserved so surrounding apps stay exactly where placed
-                            Spacer(modifier = Modifier.height(cellHeight))
                         }
                     }
                 }
@@ -396,7 +392,8 @@ fun AddAppToSlotSheet(
                             size = 38.dp,
                             preRendered = app.iconBitmap,
                             foregroundBitmap = app.foregroundBitmap,
-                            monochromeBitmap = app.monochromeBitmap
+                            monochromeBitmap = app.monochromeBitmap,
+                            isLightForeground = app.isLightForeground
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {

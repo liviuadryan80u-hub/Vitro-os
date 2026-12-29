@@ -990,7 +990,7 @@ fun SettingsSheet(
                                         }
                                     }
                                     Text(
-                                        text = "VitroOS v1.8.0 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.8.1 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

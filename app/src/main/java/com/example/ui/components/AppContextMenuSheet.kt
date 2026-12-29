@@ -226,7 +226,7 @@ fun AppContextMenuSheet(
             if (onStartFreeMove != null) {
                 ContextRow(
                     icon = Icons.Rounded.OpenWith,
-                    label = "Mută liber pe ecranul Home",
+                    label = "Mută pe ecranul Home",
                     onClick = { onStartFreeMove(); onDismiss() }
                 )
             }

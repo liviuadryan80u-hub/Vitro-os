@@ -1,20 +1,24 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FormatAlignCenter
 import androidx.compose.material.icons.rounded.FormatAlignLeft
@@ -31,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,19 +45,14 @@ import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
 
 /**
- * Clean Samsung DIY-inspired toolbar without any + or - stepper clutter.
- * Users drag widgets/apps anywhere in 2D and drag corner handles or pinch to resize.
+ * Clean standard-grid Edit Toolbar with ZERO + / - stepper clutter.
  */
 @Composable
 fun HomeEditToolbar(
     layoutLocked: Boolean,
-    selectedItemLabel: String? = null,
-    selectedScalePercent: Int? = null,
-    isClockSelected: Boolean = false,
-    clockAlignment: String = "START",
-    onCycleClockAlignment: () -> Unit = {},
-    onOpenAddApp: () -> Unit = {},
+    selectedAppLabel: String? = null,
     onToggleLock: () -> Unit,
+    onCancelSelection: () -> Unit = {},
     onResetLayout: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
@@ -72,12 +74,7 @@ fun HomeEditToolbar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = when {
-                        selectedItemLabel != null && selectedScalePercent != null ->
-                            "$selectedItemLabel • $selectedScalePercent%"
-                        selectedItemLabel != null -> selectedItemLabel
-                        else -> "Mod DIY liber"
-                    },
+                    text = if (selectedAppLabel != null) "Mută: $selectedAppLabel" else "Editare ecran Home",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -88,24 +85,6 @@ fun HomeEditToolbar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isClockSelected) {
-                        val alignIcon = when (clockAlignment) {
-                            "CENTER" -> Icons.Rounded.FormatAlignCenter
-                            "END" -> Icons.Rounded.FormatAlignRight
-                            else -> Icons.Rounded.FormatAlignLeft
-                        }
-                        MiniCircleIconButton(
-                            icon = alignIcon,
-                            description = "Aliniere ceas",
-                            onClick = onCycleClockAlignment
-                        )
-                    }
-                    MiniCircleIconButton(
-                        icon = Icons.Rounded.Apps,
-                        description = "Pune aplicație pe Home",
-                        onClick = onOpenAddApp,
-                        tag = "home_edit_add_app_button"
-                    )
                     MiniCircleIconButton(
                         icon = if (layoutLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                         description = if (layoutLocked) "Deblochează layout" else "Blochează layout",
@@ -143,12 +122,131 @@ fun HomeEditToolbar(
                 }
             }
             Text(
-                text = "Trage orice element oriunde (sus, jos, stânga, dreapta) • Trage colțurile pentru mărime",
+                text = if (selectedAppLabel != null) {
+                    "Atinge orice căsuță din grilă pentru a muta aplicația acolo."
+                } else {
+                    "Trage aplicațiile în orice căsuță • Trage de marginea de jos pentru mărimea widgeturilor"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(enabled = selectedAppLabel != null, onClick = onCancelSelection)
             )
+        }
+    }
+}
+
+/**
+ * Edge-to-edge aligned editable wrapper for Home blocks (Clock, Smart Widget, Native Widgets, App Grid).
+ * Resizing uses a sleek drag-bottom handle bar rather than + / - steppers.
+ */
+@Composable
+fun EditableHomeBlockWrapper(
+    title: String,
+    editMode: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    scalePercent: Int? = null,
+    alignmentValue: String? = null,
+    fillAvailableHeight: Boolean = false,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onDragResizeDeltaPx: ((Float) -> Unit)? = null,
+    onCycleAlignment: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val glass = LocalGlassConfig.current
+    val haptics = LocalHapticFeedback.current
+    if (!editMode) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            content()
+        }
+        return
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .border(1.2.dp, glass.accent.copy(alpha = 0.65f), RoundedCornerShape(22.dp))
+            .background(glass.accent.copy(alpha = 0.06f))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (scalePercent != null) "$title • $scalePercent%" else title,
+                style = MaterialTheme.typography.labelMedium,
+                color = glass.accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 6.dp)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (onCycleAlignment != null) {
+                    val alignIcon = when (alignmentValue) {
+                        "CENTER" -> Icons.Rounded.FormatAlignCenter
+                        "END" -> Icons.Rounded.FormatAlignRight
+                        else -> Icons.Rounded.FormatAlignLeft
+                    }
+                    MiniCircleIconButton(alignIcon, "Aliniere $title", onCycleAlignment)
+                }
+                if (canMoveUp) {
+                    MiniCircleIconButton(Icons.Rounded.ArrowUpward, "Mută $title mai sus", onMoveUp)
+                }
+                if (canMoveDown) {
+                    MiniCircleIconButton(Icons.Rounded.ArrowDownward, "Mută $title mai jos", onMoveDown)
+                }
+            }
+        }
+        if (fillAvailableHeight) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                content()
+            }
+        } else {
+            content()
+        }
+        if (onDragResizeDeltaPx != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp)
+                    .pointerInput(title) {
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                onDragResizeDeltaPx(dragAmount)
+                            }
+                        )
+                    }
+                    .testTag("block_resize_handle_$title"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(46.dp)
+                        .height(4.5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(glass.accent.copy(alpha = 0.78f))
+                )
+            }
         }
     }
 }
