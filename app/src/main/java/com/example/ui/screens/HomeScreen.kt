@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -32,21 +33,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DashboardCustomize
-import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -58,6 +51,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,11 +99,11 @@ import com.example.ui.components.HomeEditToolbar
 import com.example.ui.components.NativeAppWidgetCard
 import com.example.ui.components.SmartWidgetStack
 import com.example.ui.components.StyledAppIcon
-import com.example.ui.theme.GlassFillNight
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.parseHexColor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -186,11 +180,15 @@ fun HomeScreen(
     val baseIconSize = (48f * settings.iconScale.toFloat()).coerceIn(36f, 66f).dp
     val cols = settings.gridColumns.toInt().coerceIn(3, 6)
 
+    val scope = rememberCoroutineScope()
     var editHomeMode by remember { mutableStateOf(false) }
     var pillExpanded by remember { mutableStateOf(false) }
     var wallpaperPeek by remember { mutableStateOf(false) }
     var selectedSlot by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var addAppTargetSlot by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+    BackHandler(enabled = editHomeMode) { editHomeMode = false }
+    BackHandler(enabled = wallpaperPeek) { wallpaperPeek = false }
 
     val pillHasActivity = notifications.isNotEmpty() || liveTimers.isNotEmpty() || mediaState.hasActiveController
     LaunchedEffect(pillHasActivity) {
@@ -440,9 +438,15 @@ fun HomeScreen(
         }
     }
 
-    val visibleHomeBlocks = remember(extras.homeBlockOrder, extras.nativeWidgetIdsOnHome, pinnedFolders) {
+    val visibleHomeBlocks = remember(
+        extras.homeBlockOrder,
+        extras.nativeWidgetIdsOnHome,
+        pinnedFolders,
+        settings.showSmartWidgets
+    ) {
         extras.homeBlockOrder.filter { blockId ->
             when (blockId) {
+                "SMART_WIDGET" -> settings.showSmartWidgets
                 "NATIVE_WIDGETS" -> extras.nativeWidgetIdsOnHome.isNotEmpty()
                 "PINNED_FOLDERS" -> pinnedFolders.isNotEmpty()
                 else -> true
@@ -527,139 +531,26 @@ fun HomeScreen(
                 .align(Alignment.TopCenter)
                 .alpha(contentAlpha)
         ) {
-            // Aligned Top Bar: Left Vault | Center Live Pill | Right Peek + Edit + Settings
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!vaultDisguised) {
-                    GlassSurface(
-                        modifier = Modifier
-                            .clickable(onClick = onOpenVault)
-                            .testTag("home_vault_button"),
-                        shape = RoundedCornerShape(50),
-                        elevatedAlphaBoost = 0.08f
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Fingerprint,
-                                contentDescription = "Seif Privat",
-                                tint = glass.accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "Seif",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                } else if (extras.focusProfile != FocusProfile.ALL) {
-                    GlassSurface(
-                        shape = RoundedCornerShape(50),
-                        tintColor = glass.accent.copy(alpha = 0.22f)
-                    ) {
-                        Text(
-                            text = extras.focusProfile.labelRo,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = glass.accent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-
+            // Pure Home top area: only centered Live Pill when active & not editing (zero Settings/Edit buttons on Home)
+            AnimatedVisibility(visible = extras.showGlassPill && pillHasActivity && !editHomeMode) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 6.dp),
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (extras.showGlassPill && pillHasActivity) {
-                        GlassPillBar(
-                            mediaState = mediaState,
-                            deviceStatus = deviceStatus,
-                            notifications = notifications,
-                            liveTimers = liveTimers,
-                            torchOn = torchOn,
-                            onMediaPlayPause = onMediaPlayPause,
-                            onMediaNext = onMediaNext,
-                            onToggleTorch = onToggleTorch,
-                            expanded = pillExpanded,
-                            onToggleExpanded = { pillExpanded = !pillExpanded }
-                        )
-                    }
-                }
-
-                val topActionBg = if (glass.isDarkGlass) {
-                    GlassFillNight.copy(alpha = 0.68f)
-                } else {
-                    Color.White.copy(alpha = if (glass.useLightTextOnWallpaper) 0.36f else 0.24f)
-                }
-                val topActionBorder = if (glass.isDarkGlass) {
-                    Color.White.copy(alpha = 0.22f)
-                } else {
-                    Color.White.copy(alpha = 0.78f)
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { wallpaperPeek = !wallpaperPeek },
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(topActionBg)
-                            .border(1.dp, topActionBorder, CircleShape)
-                            .testTag("home_wallpaper_peek_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.VisibilityOff,
-                            contentDescription = "Admiră fundalul",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { editHomeMode = !editHomeMode },
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (editHomeMode) glass.accent.copy(alpha = 0.28f)
-                                else topActionBg
-                            )
-                            .border(1.dp, topActionBorder, CircleShape)
-                            .testTag("home_edit_button")
-                    ) {
-                        Icon(
-                            imageVector = when {
-                                editHomeMode -> Icons.Rounded.Check
-                                extras.homeLayoutLocked -> Icons.Rounded.Lock
-                                else -> Icons.Rounded.DashboardCustomize
-                            },
-                            contentDescription = if (editHomeMode) "Termină editarea Home" else "Editează ecranul Home",
-                            tint = glass.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(topActionBg)
-                            .border(1.dp, topActionBorder, CircleShape)
-                            .testTag("home_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Setări și teme",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    GlassPillBar(
+                        mediaState = mediaState,
+                        deviceStatus = deviceStatus,
+                        notifications = notifications,
+                        liveTimers = liveTimers,
+                        torchOn = torchOn,
+                        onMediaPlayPause = onMediaPlayPause,
+                        onMediaNext = onMediaNext,
+                        onToggleTorch = onToggleTorch,
+                        expanded = pillExpanded,
+                        onToggleExpanded = { pillExpanded = !pillExpanded }
+                    )
                 }
             }
 
@@ -667,14 +558,34 @@ fun HomeScreen(
                 HomeEditToolbar(
                     layoutLocked = extras.homeLayoutLocked,
                     selectedAppLabel = selectedAppLabel,
+                    canAddPage = slotPages.size < 5,
                     onToggleLock = onToggleHomeLayoutLocked,
                     onCancelSelection = { selectedSlot = null },
                     onResetLayout = {
                         selectedSlot = null
                         onResetHomeLayout()
                     },
+                    onOpenSettings = {
+                        editHomeMode = false
+                        onOpenSettings()
+                    },
+                    onOpenWidgets = {
+                        editHomeMode = false
+                        scope.launch { pagerState.animateScrollToPage(0) }
+                    },
+                    onWallpaperPeek = {
+                        editHomeMode = false
+                        wallpaperPeek = true
+                    },
+                    onAddPage = {
+                        onAdjustHomePageCount(+1)
+                        scope.launch {
+                            delay(100L)
+                            pagerState.animateScrollToPage((slotPages.size + 1).coerceAtMost(totalPagerPages))
+                        }
+                    },
                     onDone = { editHomeMode = false },
-                    modifier = Modifier.padding(top = 6.dp)
+                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
                 )
             }
 
@@ -683,7 +594,7 @@ fun HomeScreen(
                     GlassSurface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp)
+                            .padding(top = 4.dp)
                             .clickable(onClick = onDismissBanner),
                         shape = RoundedCornerShape(16.dp),
                         tintColor = glass.accent.copy(alpha = 0.24f),
@@ -699,6 +610,11 @@ fun HomeScreen(
                 }
             }
 
+            val editScale by animateFloatAsState(
+                targetValue = if (editHomeMode && pagerState.currentPage > 0) 0.96f else 1f,
+                label = "home_edit_scale"
+            )
+
             // Clean One UI-aligned Multi-page HorizontalPager: Page 0 = Glass Feed, Page 1+ = Aligned Home Pages
             HorizontalPager(
                 state = pagerState,
@@ -706,7 +622,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(top = 6.dp)
+                    .padding(top = 4.dp)
+                    .scale(editScale)
             ) { page ->
                 if (page == 0) {
                     GlassFeedPage(

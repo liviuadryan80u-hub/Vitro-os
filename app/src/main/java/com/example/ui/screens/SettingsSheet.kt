@@ -1,14 +1,20 @@
 package com.example.ui.screens
 
+import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -28,18 +34,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,18 +62,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -73,6 +90,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AiPersonalizationResult
@@ -95,6 +113,7 @@ import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.parseHexColor
+import kotlin.math.abs
 
 private val accentChoices = listOf("#38BDF8", "#60A5FA", "#818CF8", "#34D399", "#FB7185", "#FBBF24", "#22D3EE")
 
@@ -139,6 +158,8 @@ fun SettingsSheet(
     onOpenDefaultLauncher: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onOpenUsageAccess: () -> Unit,
+    onRefreshDeviceStatus: () -> Unit = {},
+    onResetDefaults: () -> Unit = {},
     onSignOut: () -> Unit,
     initialTab: Int = 0,
     personalGeminiApiKey: String = "",
@@ -151,12 +172,77 @@ fun SettingsSheet(
 ) {
     BackHandler(onBack = onClose)
     val context = LocalContext.current
+    val density = LocalDensity.current
     val uriHandler = LocalUriHandler.current
     val glass = LocalGlassConfig.current
     var activeTab by remember(initialTab) { mutableStateOf(initialTab) } // 0=Teme, 1=Iconite, 2=Gesturi, 3=Sistem
     var preferenceInput by remember { mutableStateOf("") }
     var appCheckCopied by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
     val appCheckToken = remember(context) { getAppCheckDebugToken(context) }
+
+    var dragDismissY by remember { mutableFloatStateOf(0f) }
+    val animatedDismissY by animateFloatAsState(targetValue = dragDismissY, label = "settings_drag_y")
+    val dismissThresholdPx = with(density) { 82.dp.toPx() }
+    val edgeSwipeZonePx = with(density) { 24.dp.toPx() }
+    val edgeSwipeDismissPx = with(density) { 68.dp.toPx() }
+    val listState = rememberLazyListState()
+
+    val nestedScrollDismiss = remember(dismissThresholdPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (dragDismissY > 0f && available.y < 0f && source == NestedScrollSource.UserInput) {
+                    val next = (dragDismissY + available.y).coerceAtLeast(0f)
+                    val consumedY = next - dragDismissY
+                    dragDismissY = next
+                    return Offset(0f, consumedY)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                if (atTop && available.y > 0f && source == NestedScrollSource.UserInput) {
+                    dragDismissY = (dragDismissY + available.y * 0.72f).coerceAtMost(dismissThresholdPx * 2.2f)
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (dragDismissY >= dismissThresholdPx || (dragDismissY > 18f && available.y > 900f)) {
+                    dragDismissY = 0f
+                    onClose()
+                    return available
+                }
+                dragDismissY = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val roleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        onRefreshDeviceStatus()
+    }
+
+    val requestSetDefaultLauncher = {
+        var launchedRole = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val rm = context.getSystemService(RoleManager::class.java)
+                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                    roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                    launchedRole = true
+                }
+            } catch (_: Exception) {
+            }
+        }
+        if (!launchedRole) {
+            onOpenDefaultLauncher()
+        }
+    }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -178,56 +264,127 @@ fun SettingsSheet(
         if (uri != null) onImportBackup(uri)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(edgeSwipeZonePx, edgeSwipeDismissPx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (down.position.x > edgeSwipeZonePx) return@awaitEachGesture
+                    var dx = 0f
+                    var dy = 0f
+                    var triggered = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                        if (ch == null || !ch.pressed) break
+                        val delta = ch.positionChange()
+                        dx += delta.x
+                        dy += delta.y
+                        if (dx > 24f && abs(dx) > abs(dy) * 1.3f) {
+                            ch.consume()
+                            if (!triggered && dx >= edgeSwipeDismissPx) {
+                                triggered = true
+                                onClose()
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+    ) {
         LiquidGlassBackdrop(darkenForOverlay = true)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    translationY = animatedDismissY
+                    alpha = (1f - (animatedDismissY / (dismissThresholdPx * 3.2f))).coerceIn(0.45f, 1f)
+                }
+                .nestedScroll(nestedScrollDismiss)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(dismissThresholdPx) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (dragDismissY >= dismissThresholdPx) {
+                                    dragDismissY = 0f
+                                    onClose()
+                                } else {
+                                    dragDismissY = 0f
+                                }
+                            },
+                            onDragCancel = { dragDismissY = 0f },
+                            onVerticalDrag = { change, dragAmount ->
+                                if (dragAmount > 0f || dragDismissY > 0f) {
+                                    change.consume()
+                                    dragDismissY = (dragDismissY + dragAmount * 0.85f)
+                                        .coerceIn(0f, dismissThresholdPx * 2.2f)
+                                }
+                            }
+                        )
+                    }
             ) {
-                Text(
-                    text = stringResource(R.string.settings_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                IconButton(onClick = onClose, modifier = Modifier.testTag("settings_close_button")) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Închide setările",
-                        tint = MaterialTheme.colorScheme.onBackground
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val tabs = listOf("Teme", "Iconițe", "Gesturi", "Sistem & Cloud")
-                items(tabs.indices.toList()) { idx ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Box(
                         modifier = Modifier
+                            .width(42.dp)
+                            .height(4.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(
-                                if (activeTab == idx) glass.accent.copy(alpha = 0.25f)
-                                else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f))
+                            .testTag("settings_drag_handle")
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Glisează ↓",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val tabs = listOf("Teme", "Iconițe", "Gesturi", "Sistem & Cloud")
+                    items(tabs.indices.toList()) { idx ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (activeTab == idx) glass.accent.copy(alpha = 0.25f)
+                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+                                )
+                                .clickable { activeTab = idx }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .testTag("settings_tab_$idx")
+                        ) {
+                            Text(
+                                text = tabs[idx],
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (activeTab == idx) glass.accent else MaterialTheme.colorScheme.onSurface
                             )
-                            .clickable { activeTab = idx }
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                            .testTag("settings_tab_$idx")
-                    ) {
-                        Text(
-                            text = tabs[idx],
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (activeTab == idx) glass.accent else MaterialTheme.colorScheme.onSurface
-                        )
+                        }
                     }
                 }
             }
@@ -235,12 +392,29 @@ fun SettingsSheet(
             Spacer(Modifier.height(12.dp))
 
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 28.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 when (activeTab) {
                     0 -> {
+                        if (!deviceStatus.isDefaultLauncher) {
+                            item {
+                                GlassSurface(
+                                    Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(20.dp),
+                                    tintColor = glass.accent.copy(alpha = 0.16f)
+                                ) {
+                                    PermissionActionRow(
+                                        icon = Icons.Rounded.Home,
+                                        title = stringResource(R.string.set_default_launcher),
+                                        active = false,
+                                        onClick = requestSetDefaultLauncher
+                                    )
+                                }
+                            }
+                        }
                         item {
                             GlassSurface(
                                 Modifier.fillMaxWidth(),
@@ -780,7 +954,7 @@ fun SettingsSheet(
                                         icon = Icons.Rounded.Home,
                                         title = stringResource(R.string.set_default_launcher),
                                         active = deviceStatus.isDefaultLauncher,
-                                        onClick = onOpenDefaultLauncher
+                                        onClick = requestSetDefaultLauncher
                                     )
                                     PermissionActionRow(
                                         icon = Icons.Rounded.NotificationsActive,
@@ -994,8 +1168,17 @@ fun SettingsSheet(
                                             }
                                         }
                                     }
+                                    OutlinedButton(
+                                        onClick = { showResetConfirm = true },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.fillMaxWidth().testTag("reset_defaults_button")
+                                    ) {
+                                        Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Resetează la setările implicite")
+                                    }
                                     Text(
-                                        text = "VitroOS v1.8.3 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.8.4 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1005,6 +1188,30 @@ fun SettingsSheet(
                     }
                 }
             }
+        }
+
+        if (showResetConfirm) {
+            AlertDialog(
+                onDismissRequest = { showResetConfirm = false },
+                title = { Text("Resetezi la setările implicite?") },
+                text = { Text("Temele, stilul sticlei, grila și aspectul ecranului Home revin la valorile implicite. Aplicațiile ascunse și cheia Gemini rămân intacte.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showResetConfirm = false
+                            onResetDefaults()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = glass.accent)
+                    ) {
+                        Text("Resetează")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetConfirm = false }) {
+                        Text("Anulează")
+                    }
+                }
+            )
         }
     }
 }

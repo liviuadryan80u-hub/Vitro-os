@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -92,6 +93,7 @@ fun AppDrawerOverlay(
     aiError: String?,
     onClose: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onOrganizeAi: () -> Unit,
     onLocalSort: () -> Unit,
     onCreateFolder: (String, List<String>) -> Unit,
@@ -160,6 +162,13 @@ fun AppDrawerOverlay(
                         Icon(
                             imageVector = Icons.Rounded.Search,
                             contentDescription = "Căutare",
+                            tint = glass.accent
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("drawer_settings_button")) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Setări VitroOS",
                             tint = glass.accent
                         )
                     }

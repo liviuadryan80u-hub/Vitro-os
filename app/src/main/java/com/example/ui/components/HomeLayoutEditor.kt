@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
@@ -26,6 +27,9 @@ import androidx.compose.material.icons.rounded.FormatAlignRight
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,15 +49,20 @@ import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
 
 /**
- * Clean standard-grid Edit Toolbar with ZERO + / - stepper clutter.
+ * Clean standard-grid Edit Toolbar shown ONLY while editing Home (zero + / - stepper clutter).
  */
 @Composable
 fun HomeEditToolbar(
     layoutLocked: Boolean,
     selectedAppLabel: String? = null,
+    canAddPage: Boolean = false,
     onToggleLock: () -> Unit,
     onCancelSelection: () -> Unit = {},
     onResetLayout: () -> Unit,
+    onOpenSettings: () -> Unit = {},
+    onOpenWidgets: () -> Unit = {},
+    onWallpaperPeek: () -> Unit = {},
+    onAddPage: () -> Unit = {},
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -66,7 +75,7 @@ fun HomeEditToolbar(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -125,7 +134,7 @@ fun HomeEditToolbar(
                 text = if (selectedAppLabel != null) {
                     "Atinge orice căsuță din grilă pentru a muta aplicația acolo."
                 } else {
-                    "Trage aplicațiile în orice căsuță • Trage de marginea de jos pentru mărimea widgeturilor"
+                    "Trage aplicațiile oriunde • Trage de marginea de jos pentru mărime"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -133,7 +142,79 @@ fun HomeEditToolbar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable(enabled = selectedAppLabel != null, onClick = onCancelSelection)
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                EditQuickPill(
+                    icon = Icons.Rounded.Tune,
+                    label = "Setări",
+                    tag = "edit_open_settings_button",
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f)
+                )
+                EditQuickPill(
+                    icon = Icons.Rounded.Widgets,
+                    label = "Widgeturi",
+                    tag = "edit_open_widgets_button",
+                    onClick = onOpenWidgets,
+                    modifier = Modifier.weight(1f)
+                )
+                EditQuickPill(
+                    icon = Icons.Rounded.VisibilityOff,
+                    label = "Fundal",
+                    tag = "edit_wallpaper_peek_button",
+                    onClick = onWallpaperPeek,
+                    modifier = Modifier.weight(1f)
+                )
+                if (canAddPage) {
+                    EditQuickPill(
+                        icon = Icons.Rounded.Add,
+                        label = "Pagină",
+                        tag = "edit_add_page_button",
+                        onClick = onAddPage,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun EditQuickPill(
+    icon: ImageVector,
+    label: String,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalGlassConfig.current
+    Row(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (glass.isDarkGlass) 0.55f else 0.45f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp)
+            .testTag(tag),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = glass.accent,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

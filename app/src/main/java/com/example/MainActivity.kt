@@ -396,6 +396,10 @@ private fun VitroLauncherHost(
                         aiError = aiError,
                         onClose = vm::closeOverlay,
                         onOpenSearch = { vm.openOverlay(ActiveOverlay.SEARCH) },
+                        onOpenSettings = {
+                            settingsInitialTab = 0
+                            vm.openOverlay(ActiveOverlay.SETTINGS)
+                        },
                         onOrganizeAi = vm::triggerGeminiOrganization,
                         onLocalSort = vm::runLocalSmartSort,
                         onCreateFolder = vm::createManualFolder,
@@ -492,6 +496,8 @@ private fun VitroLauncherHost(
                         onOpenDefaultLauncher = vm::openDefaultLauncherSettings,
                         onOpenNotificationAccess = vm::openNotificationSettings,
                         onOpenUsageAccess = vm::openUsageSettings,
+                        onRefreshDeviceStatus = vm::refreshLiveTelemetry,
+                        onResetDefaults = vm::resetAllToDefaults,
                         onSignOut = {
                             signOutGoogle(CredentialManager.create(context), scope)
                         },

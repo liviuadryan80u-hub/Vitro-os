@@ -1215,6 +1215,37 @@ class LauncherViewModel(
         }
     }
 
+    fun resetAllToDefaults() {
+        val current = effectiveSettings()
+        updateSettings(
+            current.copy(
+                themeMode = ThemeMode.ADAPTIVE.name,
+                activeIconStyle = IconStyle.LIQUID_GLASS.name,
+                iconPackPackage = "",
+                gridColumns = 4L,
+                gridRows = 6L,
+                iconScale = 1.0,
+                batterySaverGlass = false,
+                autoDailyTheme = true,
+                showNotificationBadges = true,
+                showSmartWidgets = true,
+                showHomeLabels = true,
+                showSearchBar = true
+            )
+        )
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.FOCUS)
+        viewModelScope.launch {
+            extrasStore.resetHomeLayout()
+            extrasStore.setWallpaperDimAlpha(0.24f)
+            extrasStore.setDynamicPalette(false)
+            extrasStore.setOneHandMode(false)
+            extrasStore.setShowGlassPill(true)
+            VitroDefaults.dailyThemes.forEach { cloudRepo.saveDailyTheme(it) }
+            VitroDefaults.gestures.forEach { cloudRepo.saveGesture(it) }
+            _statusBanner.value = "Setările implicite VitroOS au fost restaurate."
+        }
+    }
+
     fun moveOrSwapHomeSlot(
         fromPage: Int,
         fromSlot: Int,
