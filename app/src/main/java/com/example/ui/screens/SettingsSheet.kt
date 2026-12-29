@@ -1266,7 +1266,7 @@ fun SettingsSheet(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         OutlinedButton(
-                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.9.1.json") },
+                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.9.2.json") },
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.weight(1f).testTag("export_backup_button")
                                         ) {
@@ -1467,7 +1467,7 @@ fun SettingsSheet(
                                             OutlinedButton(
                                                 onClick = {
                                                     val report = buildString {
-                                                        appendLine("VitroOS v1.9.1 Beta (code 22)")
+                                                        appendLine("VitroOS v1.9.2 Beta (code 23)")
                                                         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
                                                         appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                                                         appendLine("Language: $appLanguage")
@@ -1515,7 +1515,7 @@ fun SettingsSheet(
                                         Text(strings.resetDefaultsBtn)
                                     }
                                     Text(
-                                        text = "VitroOS v1.9.1 Beta • Liquid Glass Launcher",
+                                        text = "VitroOS v1.9.2 Beta • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.vitroos.kqzmxp"
     minSdk = 24
     targetSdk = 37
-    versionCode = 22
-    versionName = "1.9.1"
+    versionCode = 23
+    versionName = "1.9.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -19,273 +19,550 @@ enum class AppLanguage(val code: String, val label: String) {
     }
 }
 
-@Immutable
-data class VitroStrings(
-    val langCode: String,
-    val localeTag: String,
+/**
+ * Mutable builder used only at initialization time so [VitroStrings] has a
+ * 1-argument constructor (avoiding JVM/ART 255-parameter descriptor limit).
+ */
+internal class VitroStringsBuilder(base: VitroStrings? = null) {
+    var langCode: String = base?.langCode ?: ""
+    var localeTag: String = base?.localeTag ?: ""
     // Settings header & tabs
-    val settingsTitle: String,
-    val swipeHint: String,
-    val tabThemes: String,
-    val tabIcons: String,
-    val tabGestures: String,
-    val tabSystem: String,
+    var settingsTitle: String = base?.settingsTitle ?: ""
+    var swipeHint: String = base?.swipeHint ?: ""
+    var tabThemes: String = base?.tabThemes ?: ""
+    var tabIcons: String = base?.tabIcons ?: ""
+    var tabGestures: String = base?.tabGestures ?: ""
+    var tabSystem: String = base?.tabSystem ?: ""
     // Language & Beta
-    val languageTitle: String,
-    val languageSubtitle: String,
-    val ecoAutoTitle: String,
-    val ecoAutoSubtitle: String,
-    val oneHandTitle: String,
-    val oneHandSubtitle: String,
-    val betaCardTitle: String,
-    val onboardingReplay: String,
-    val copyDiagnostics: String,
-    val diagnosticsCopied: String,
-    val privacyTitle: String,
-    val privacyBody: String,
-    val whatsNewTitle: String,
-    val whatsNewBody: String,
+    var languageTitle: String = base?.languageTitle ?: ""
+    var languageSubtitle: String = base?.languageSubtitle ?: ""
+    var ecoAutoTitle: String = base?.ecoAutoTitle ?: ""
+    var ecoAutoSubtitle: String = base?.ecoAutoSubtitle ?: ""
+    var oneHandTitle: String = base?.oneHandTitle ?: ""
+    var oneHandSubtitle: String = base?.oneHandSubtitle ?: ""
+    var betaCardTitle: String = base?.betaCardTitle ?: ""
+    var onboardingReplay: String = base?.onboardingReplay ?: ""
+    var copyDiagnostics: String = base?.copyDiagnostics ?: ""
+    var diagnosticsCopied: String = base?.diagnosticsCopied ?: ""
+    var privacyTitle: String = base?.privacyTitle ?: ""
+    var privacyBody: String = base?.privacyBody ?: ""
+    var whatsNewTitle: String = base?.whatsNewTitle ?: ""
+    var whatsNewBody: String = base?.whatsNewBody ?: ""
     // Onboarding
-    val welcomeTitle: String,
-    val welcomeSubtitle: String,
-    val stepLangStyle: String,
-    val stepPermissions: String,
-    val stepReady: String,
-    val next: String,
-    val back: String,
-    val skip: String,
-    val getStarted: String,
-    val optionalNote: String,
-    val defaultLauncherLabel: String,
-    val notifAccessLabel: String,
-    val usageAccessLabel: String,
-    val activeBadge: String,
-    val enableBadge: String,
-    val setBadge: String,
-    val compatBadgePrefix: String,
+    var welcomeTitle: String = base?.welcomeTitle ?: ""
+    var welcomeSubtitle: String = base?.welcomeSubtitle ?: ""
+    var stepLangStyle: String = base?.stepLangStyle ?: ""
+    var stepPermissions: String = base?.stepPermissions ?: ""
+    var stepReady: String = base?.stepReady ?: ""
+    var next: String = base?.next ?: ""
+    var back: String = base?.back ?: ""
+    var skip: String = base?.skip ?: ""
+    var getStarted: String = base?.getStarted ?: ""
+    var optionalNote: String = base?.optionalNote ?: ""
+    var defaultLauncherLabel: String = base?.defaultLauncherLabel ?: ""
+    var notifAccessLabel: String = base?.notifAccessLabel ?: ""
+    var usageAccessLabel: String = base?.usageAccessLabel ?: ""
+    var activeBadge: String = base?.activeBadge ?: ""
+    var enableBadge: String = base?.enableBadge ?: ""
+    var setBadge: String = base?.setBadge ?: ""
+    var compatBadgePrefix: String = base?.compatBadgePrefix ?: ""
     // Settings body
-    val presetsTitle: String,
-    val presetMinimalSub: String,
-    val presetNeonSub: String,
-    val presetCrystalSub: String,
-    val aiPersonalizeTitle: String,
-    val aiPersonalizeDesc: String,
-    val aiPreferencePlaceholder: String,
-    val localPresetBtn: String,
-    val liquidGlassModeTitle: String,
-    val modeAdaptive: String,
-    val modeDay: String,
-    val modeNight: String,
-    val ecoManualTitle: String,
-    val ecoManualSub: String,
-    val dailyThemesTitle: String,
-    val dailyThemesSub: String,
-    val glassOpacityPrefix: String,
-    val blurIntensityPrefix: String,
-    val pickWallpaperBtn: String,
-    val wallpaperDimPrefix: String,
-    val autoThemeWallpaperTitle: String,
-    val autoThemeWallpaperSub: String,
-    val dynamicPaletteTitle: String,
-    val dynamicPaletteSubEmpty: String,
-    val dynamicPaletteSubPrefix: String,
-    val wallpaperPlaylistTitle: String,
-    val wallpaperPlaylistDesc: String,
-    val addMultipleBtn: String,
-    val nextWallpaperBtn: String,
-    val rotationIntervalTitle: String,
-    val offLabel: String,
-    val livePreviewTitle: String,
-    val iconStyleTitle: String,
-    val iconSizePrefix: String,
-    val gridColumnsTitle: String,
-    val iconPacksTitle: String,
-    val defaultIconPack: String,
-    val iconPacksEmptyHint: String,
-    val widgetsNotifsTitle: String,
-    val showSmartWidgetsTitle: String,
-    val showSmartWidgetsSub: String,
-    val showBadgesTitle: String,
-    val showBadgesSub: String,
-    val showHomeLabelsTitle: String,
-    val showHomeLabelsSub: String,
-    val showSearchBarTitle: String,
-    val showSearchBarSub: String,
-    val experienceCardTitle: String,
-    val showGlassPillTitle: String,
-    val showGlassPillSub: String,
-    val hapticsTitle: String,
-    val hapticsSub: String,
-    val autoDriveTitle: String,
-    val autoDriveSub: String,
-    val homeTitleFieldLabel: String,
-    val permissionsSectionTitle: String,
-    val cloudBackupTitle: String,
-    val syncNowBtn: String,
-    val exportJsonBtn: String,
-    val importJsonBtn: String,
-    val signOutBtn: String,
-    val personalKeyTitle: String,
-    val personalKeyDesc: String,
-    val testAndSaveBtn: String,
-    val saveBtn: String,
-    val cancelBtn: String,
-    val resetBtn: String,
-    val deleteBtn: String,
-    val doneBtn: String,
-    val addBtn: String,
-    val editBtn: String,
-    val resetDefaultsBtn: String,
-    val resetDialogTitle: String,
-    val resetDialogBody: String,
+    var presetsTitle: String = base?.presetsTitle ?: ""
+    var presetMinimalSub: String = base?.presetMinimalSub ?: ""
+    var presetNeonSub: String = base?.presetNeonSub ?: ""
+    var presetCrystalSub: String = base?.presetCrystalSub ?: ""
+    var aiPersonalizeTitle: String = base?.aiPersonalizeTitle ?: ""
+    var aiPersonalizeDesc: String = base?.aiPersonalizeDesc ?: ""
+    var aiPreferencePlaceholder: String = base?.aiPreferencePlaceholder ?: ""
+    var localPresetBtn: String = base?.localPresetBtn ?: ""
+    var liquidGlassModeTitle: String = base?.liquidGlassModeTitle ?: ""
+    var modeAdaptive: String = base?.modeAdaptive ?: ""
+    var modeDay: String = base?.modeDay ?: ""
+    var modeNight: String = base?.modeNight ?: ""
+    var ecoManualTitle: String = base?.ecoManualTitle ?: ""
+    var ecoManualSub: String = base?.ecoManualSub ?: ""
+    var dailyThemesTitle: String = base?.dailyThemesTitle ?: ""
+    var dailyThemesSub: String = base?.dailyThemesSub ?: ""
+    var glassOpacityPrefix: String = base?.glassOpacityPrefix ?: ""
+    var blurIntensityPrefix: String = base?.blurIntensityPrefix ?: ""
+    var pickWallpaperBtn: String = base?.pickWallpaperBtn ?: ""
+    var wallpaperDimPrefix: String = base?.wallpaperDimPrefix ?: ""
+    var autoThemeWallpaperTitle: String = base?.autoThemeWallpaperTitle ?: ""
+    var autoThemeWallpaperSub: String = base?.autoThemeWallpaperSub ?: ""
+    var dynamicPaletteTitle: String = base?.dynamicPaletteTitle ?: ""
+    var dynamicPaletteSubEmpty: String = base?.dynamicPaletteSubEmpty ?: ""
+    var dynamicPaletteSubPrefix: String = base?.dynamicPaletteSubPrefix ?: ""
+    var wallpaperPlaylistTitle: String = base?.wallpaperPlaylistTitle ?: ""
+    var wallpaperPlaylistDesc: String = base?.wallpaperPlaylistDesc ?: ""
+    var addMultipleBtn: String = base?.addMultipleBtn ?: ""
+    var nextWallpaperBtn: String = base?.nextWallpaperBtn ?: ""
+    var rotationIntervalTitle: String = base?.rotationIntervalTitle ?: ""
+    var offLabel: String = base?.offLabel ?: ""
+    var livePreviewTitle: String = base?.livePreviewTitle ?: ""
+    var iconStyleTitle: String = base?.iconStyleTitle ?: ""
+    var iconSizePrefix: String = base?.iconSizePrefix ?: ""
+    var gridColumnsTitle: String = base?.gridColumnsTitle ?: ""
+    var iconPacksTitle: String = base?.iconPacksTitle ?: ""
+    var defaultIconPack: String = base?.defaultIconPack ?: ""
+    var iconPacksEmptyHint: String = base?.iconPacksEmptyHint ?: ""
+    var widgetsNotifsTitle: String = base?.widgetsNotifsTitle ?: ""
+    var showSmartWidgetsTitle: String = base?.showSmartWidgetsTitle ?: ""
+    var showSmartWidgetsSub: String = base?.showSmartWidgetsSub ?: ""
+    var showBadgesTitle: String = base?.showBadgesTitle ?: ""
+    var showBadgesSub: String = base?.showBadgesSub ?: ""
+    var showHomeLabelsTitle: String = base?.showHomeLabelsTitle ?: ""
+    var showHomeLabelsSub: String = base?.showHomeLabelsSub ?: ""
+    var showSearchBarTitle: String = base?.showSearchBarTitle ?: ""
+    var showSearchBarSub: String = base?.showSearchBarSub ?: ""
+    var experienceCardTitle: String = base?.experienceCardTitle ?: ""
+    var showGlassPillTitle: String = base?.showGlassPillTitle ?: ""
+    var showGlassPillSub: String = base?.showGlassPillSub ?: ""
+    var hapticsTitle: String = base?.hapticsTitle ?: ""
+    var hapticsSub: String = base?.hapticsSub ?: ""
+    var autoDriveTitle: String = base?.autoDriveTitle ?: ""
+    var autoDriveSub: String = base?.autoDriveSub ?: ""
+    var homeTitleFieldLabel: String = base?.homeTitleFieldLabel ?: ""
+    var permissionsSectionTitle: String = base?.permissionsSectionTitle ?: ""
+    var cloudBackupTitle: String = base?.cloudBackupTitle ?: ""
+    var syncNowBtn: String = base?.syncNowBtn ?: ""
+    var exportJsonBtn: String = base?.exportJsonBtn ?: ""
+    var importJsonBtn: String = base?.importJsonBtn ?: ""
+    var signOutBtn: String = base?.signOutBtn ?: ""
+    var personalKeyTitle: String = base?.personalKeyTitle ?: ""
+    var personalKeyDesc: String = base?.personalKeyDesc ?: ""
+    var testAndSaveBtn: String = base?.testAndSaveBtn ?: ""
+    var saveBtn: String = base?.saveBtn ?: ""
+    var cancelBtn: String = base?.cancelBtn ?: ""
+    var resetBtn: String = base?.resetBtn ?: ""
+    var deleteBtn: String = base?.deleteBtn ?: ""
+    var doneBtn: String = base?.doneBtn ?: ""
+    var addBtn: String = base?.addBtn ?: ""
+    var editBtn: String = base?.editBtn ?: ""
+    var resetDefaultsBtn: String = base?.resetDefaultsBtn ?: ""
+    var resetDialogTitle: String = base?.resetDialogTitle ?: ""
+    var resetDialogBody: String = base?.resetDialogBody ?: ""
     // App Context Menu
-    val shortcutsTitle: String,
-    val moveLeft: String,
-    val moveRight: String,
-    val moveToPageTitle: String,
-    val newPageShort: String,
-    val renameLabel: String,
-    val renameCustomLabel: String,
-    val displayNameLabel: String,
-    val moveOnHome: String,
-    val removeFromHome: String,
-    val pinToHome: String,
-    val removeFromDock: String,
-    val addToDock: String,
-    val unlockBiometric: String,
-    val lockBiometric: String,
-    val restoreFromVault: String,
-    val hideInVault: String,
-    val appInfo: String,
-    val uninstall: String,
+    var shortcutsTitle: String = base?.shortcutsTitle ?: ""
+    var moveLeft: String = base?.moveLeft ?: ""
+    var moveRight: String = base?.moveRight ?: ""
+    var moveToPageTitle: String = base?.moveToPageTitle ?: ""
+    var newPageShort: String = base?.newPageShort ?: ""
+    var renameLabel: String = base?.renameLabel ?: ""
+    var renameCustomLabel: String = base?.renameCustomLabel ?: ""
+    var displayNameLabel: String = base?.displayNameLabel ?: ""
+    var moveOnHome: String = base?.moveOnHome ?: ""
+    var removeFromHome: String = base?.removeFromHome ?: ""
+    var pinToHome: String = base?.pinToHome ?: ""
+    var removeFromDock: String = base?.removeFromDock ?: ""
+    var addToDock: String = base?.addToDock ?: ""
+    var unlockBiometric: String = base?.unlockBiometric ?: ""
+    var lockBiometric: String = base?.lockBiometric ?: ""
+    var restoreFromVault: String = base?.restoreFromVault ?: ""
+    var hideInVault: String = base?.hideInVault ?: ""
+    var appInfo: String = base?.appInfo ?: ""
+    var uninstall: String = base?.uninstall ?: ""
     // Home & Edit Toolbar
-    val editHomeTitle: String,
-    val movingPrefix: String,
-    val editHintNormal: String,
-    val editHintSelected: String,
-    val pillSettings: String,
-    val pillWidget: String,
-    val pillWallpaper: String,
-    val pillPage: String,
-    val blockClock: String,
-    val blockAiWidget: String,
-    val blockAndroidWidget: String,
-    val blockFolders: String,
-    val blockAppGrid: String,
-    val showHomeBtn: String,
-    val chooseAppForSlotTitle: String,
-    val searchAppPlaceholder: String,
-    val folderEmpty: String,
-    val folderAppsSuffix: String,
+    var editHomeTitle: String = base?.editHomeTitle ?: ""
+    var movingPrefix: String = base?.movingPrefix ?: ""
+    var editHintNormal: String = base?.editHintNormal ?: ""
+    var editHintSelected: String = base?.editHintSelected ?: ""
+    var pillSettings: String = base?.pillSettings ?: ""
+    var pillWidget: String = base?.pillWidget ?: ""
+    var pillWallpaper: String = base?.pillWallpaper ?: ""
+    var pillPage: String = base?.pillPage ?: ""
+    var blockClock: String = base?.blockClock ?: ""
+    var blockAiWidget: String = base?.blockAiWidget ?: ""
+    var blockAndroidWidget: String = base?.blockAndroidWidget ?: ""
+    var blockFolders: String = base?.blockFolders ?: ""
+    var blockAppGrid: String = base?.blockAppGrid ?: ""
+    var showHomeBtn: String = base?.showHomeBtn ?: ""
+    var chooseAppForSlotTitle: String = base?.chooseAppForSlotTitle ?: ""
+    var searchAppPlaceholder: String = base?.searchAppPlaceholder ?: ""
+    var folderEmpty: String = base?.folderEmpty ?: ""
+    var folderAppsSuffix: String = base?.folderAppsSuffix ?: ""
     // Smart Widgets & Clock
-    val activateWeatherLive: String,
-    val loadingWeather: String,
-    val refreshWeather: String,
-    val statusCharging: String,
-    val statusEco: String,
-    val statusFluid: String,
-    val tabLive: String,
-    val tabSystemShort: String,
-    val aiAnalyzing: String,
-    val localSortReady: String,
-    val aiReadyTitle: String,
-    val aiReadySubtitle: String,
-    val localShortBtn: String,
-    val enableNotifTitle: String,
-    val enableNotifSubtitle: String,
-    val noNotificationsQuiet: String,
-    val batteryAndPerf: String,
-    val launcherActive: String,
-    val launcherPreview: String,
-    val statsOn: String,
-    val statsLocal: String,
+    var activateWeatherLive: String = base?.activateWeatherLive ?: ""
+    var loadingWeather: String = base?.loadingWeather ?: ""
+    var refreshWeather: String = base?.refreshWeather ?: ""
+    var statusCharging: String = base?.statusCharging ?: ""
+    var statusEco: String = base?.statusEco ?: ""
+    var statusFluid: String = base?.statusFluid ?: ""
+    var tabLive: String = base?.tabLive ?: ""
+    var tabSystemShort: String = base?.tabSystemShort ?: ""
+    var aiAnalyzing: String = base?.aiAnalyzing ?: ""
+    var localSortReady: String = base?.localSortReady ?: ""
+    var aiReadyTitle: String = base?.aiReadyTitle ?: ""
+    var aiReadySubtitle: String = base?.aiReadySubtitle ?: ""
+    var localShortBtn: String = base?.localShortBtn ?: ""
+    var enableNotifTitle: String = base?.enableNotifTitle ?: ""
+    var enableNotifSubtitle: String = base?.enableNotifSubtitle ?: ""
+    var noNotificationsQuiet: String = base?.noNotificationsQuiet ?: ""
+    var batteryAndPerf: String = base?.batteryAndPerf ?: ""
+    var launcherActive: String = base?.launcherActive ?: ""
+    var launcherPreview: String = base?.launcherPreview ?: ""
+    var statsOn: String = base?.statsOn ?: ""
+    var statsLocal: String = base?.statsLocal ?: ""
     // Glass Feed & Mini Widgets
-    val feedSearchPlaceholder: String,
-    val quickTorch: String,
-    val quickTorchOn: String,
-    val quickCamera: String,
-    val quickSearch: String,
-    val quickSettings: String,
-    val focusActivePrefix: String,
-    val mediaNoneActive: String,
-    val mediaNeedNotif: String,
-    val mediaHint: String,
-    val quickNotesTitle: String,
-    val quickNotePlaceholder: String,
-    val quickNotesEmpty: String,
-    val screenTimeTitle: String,
-    val screenTimeDesc: String,
-    val screenTimeEmpty: String,
-    val calendarTitle: String,
-    val calendarDesc: String,
-    val calendarEnableBtn: String,
-    val calendarEmpty: String,
-    val allDay: String,
-    val countdownTitle: String,
-    val eventPlaceholder: String,
-    val daysPlaceholder: String,
-    val swipeWidgetsHint: String,
-    val inDaysPrefix: String,
-    val daysSuffix: String,
-    val topAppsTitle: String,
-    val notifDigestTitle: String,
-    val notifDigestClean: String,
-    val notifDigestNeedPerm: String,
-    val androidWidgetsTitle: String,
-    val widgetsEmptyHint: String,
-    val chooseWidgetTitle: String,
-    val searchWidgetPlaceholder: String,
-    val loadingWidgets: String,
-    val noWidgetsFound: String,
+    var feedSearchPlaceholder: String = base?.feedSearchPlaceholder ?: ""
+    var quickTorch: String = base?.quickTorch ?: ""
+    var quickTorchOn: String = base?.quickTorchOn ?: ""
+    var quickCamera: String = base?.quickCamera ?: ""
+    var quickSearch: String = base?.quickSearch ?: ""
+    var quickSettings: String = base?.quickSettings ?: ""
+    var focusActivePrefix: String = base?.focusActivePrefix ?: ""
+    var mediaNoneActive: String = base?.mediaNoneActive ?: ""
+    var mediaNeedNotif: String = base?.mediaNeedNotif ?: ""
+    var mediaHint: String = base?.mediaHint ?: ""
+    var quickNotesTitle: String = base?.quickNotesTitle ?: ""
+    var quickNotePlaceholder: String = base?.quickNotePlaceholder ?: ""
+    var quickNotesEmpty: String = base?.quickNotesEmpty ?: ""
+    var screenTimeTitle: String = base?.screenTimeTitle ?: ""
+    var screenTimeDesc: String = base?.screenTimeDesc ?: ""
+    var screenTimeEmpty: String = base?.screenTimeEmpty ?: ""
+    var calendarTitle: String = base?.calendarTitle ?: ""
+    var calendarDesc: String = base?.calendarDesc ?: ""
+    var calendarEnableBtn: String = base?.calendarEnableBtn ?: ""
+    var calendarEmpty: String = base?.calendarEmpty ?: ""
+    var allDay: String = base?.allDay ?: ""
+    var countdownTitle: String = base?.countdownTitle ?: ""
+    var eventPlaceholder: String = base?.eventPlaceholder ?: ""
+    var daysPlaceholder: String = base?.daysPlaceholder ?: ""
+    var swipeWidgetsHint: String = base?.swipeWidgetsHint ?: ""
+    var inDaysPrefix: String = base?.inDaysPrefix ?: ""
+    var daysSuffix: String = base?.daysSuffix ?: ""
+    var topAppsTitle: String = base?.topAppsTitle ?: ""
+    var notifDigestTitle: String = base?.notifDigestTitle ?: ""
+    var notifDigestClean: String = base?.notifDigestClean ?: ""
+    var notifDigestNeedPerm: String = base?.notifDigestNeedPerm ?: ""
+    var androidWidgetsTitle: String = base?.androidWidgetsTitle ?: ""
+    var widgetsEmptyHint: String = base?.widgetsEmptyHint ?: ""
+    var chooseWidgetTitle: String = base?.chooseWidgetTitle ?: ""
+    var searchWidgetPlaceholder: String = base?.searchWidgetPlaceholder ?: ""
+    var loadingWidgets: String = base?.loadingWidgets ?: ""
+    var noWidgetsFound: String = base?.noWidgetsFound ?: ""
     // App Drawer
-    val drawerTitle: String,
-    val drawerFoldersTab: String,
-    val noFoldersYet: String,
-    val noFoldersHint: String,
-    val newFolderTitle: String,
-    val folderNameLabel: String,
-    val filterAppsLabel: String,
-    val createBtn: String,
-    val selectedSuffix: String,
+    var drawerTitle: String = base?.drawerTitle ?: ""
+    var drawerFoldersTab: String = base?.drawerFoldersTab ?: ""
+    var noFoldersYet: String = base?.noFoldersYet ?: ""
+    var noFoldersHint: String = base?.noFoldersHint ?: ""
+    var newFolderTitle: String = base?.newFolderTitle ?: ""
+    var folderNameLabel: String = base?.folderNameLabel ?: ""
+    var filterAppsLabel: String = base?.filterAppsLabel ?: ""
+    var createBtn: String = base?.createBtn ?: ""
+    var selectedSuffix: String = base?.selectedSuffix ?: ""
     // Focus profiles
-    val focusAll: String,
-    val focusAllDesc: String,
-    val focusHome: String,
-    val focusHomeDesc: String,
-    val focusWork: String,
-    val focusWorkDesc: String,
-    val focusEvening: String,
-    val focusEveningDesc: String,
-    val focusDrive: String,
-    val focusDriveDesc: String,
+    var focusAll: String = base?.focusAll ?: ""
+    var focusAllDesc: String = base?.focusAllDesc ?: ""
+    var focusHome: String = base?.focusHome ?: ""
+    var focusHomeDesc: String = base?.focusHomeDesc ?: ""
+    var focusWork: String = base?.focusWork ?: ""
+    var focusWorkDesc: String = base?.focusWorkDesc ?: ""
+    var focusEvening: String = base?.focusEvening ?: ""
+    var focusEveningDesc: String = base?.focusEveningDesc ?: ""
+    var focusDrive: String = base?.focusDrive ?: ""
+    var focusDriveDesc: String = base?.focusDriveDesc ?: ""
     // Enum labels
-    val iconLiquidGlass: String,
-    val iconFrostedMono: String,
-    val iconClassic: String,
-    val iconMinimalOutline: String,
-    val gestureSwipeUp: String,
-    val gestureSwipeDown: String,
-    val gestureDoubleTap: String,
-    val gesturePinchIn: String,
-    val gestureTwoFingerUp: String,
-    val actionOpenDrawer: String,
-    val actionGlobalSearch: String,
-    val actionOpenVault: String,
-    val actionThemeStudio: String,
-    val actionAiOrganize: String,
-    val actionLocalSort: String,
-    val actionToggleNight: String,
-    val actionNone: String,
-    val backdropAuto: String,
-    val backdropAurora: String,
-    val backdropObsidian: String,
-    val backdropCustom: String,
+    var iconLiquidGlass: String = base?.iconLiquidGlass ?: ""
+    var iconFrostedMono: String = base?.iconFrostedMono ?: ""
+    var iconClassic: String = base?.iconClassic ?: ""
+    var iconMinimalOutline: String = base?.iconMinimalOutline ?: ""
+    var gestureSwipeUp: String = base?.gestureSwipeUp ?: ""
+    var gestureSwipeDown: String = base?.gestureSwipeDown ?: ""
+    var gestureDoubleTap: String = base?.gestureDoubleTap ?: ""
+    var gesturePinchIn: String = base?.gesturePinchIn ?: ""
+    var gestureTwoFingerUp: String = base?.gestureTwoFingerUp ?: ""
+    var actionOpenDrawer: String = base?.actionOpenDrawer ?: ""
+    var actionGlobalSearch: String = base?.actionGlobalSearch ?: ""
+    var actionOpenVault: String = base?.actionOpenVault ?: ""
+    var actionThemeStudio: String = base?.actionThemeStudio ?: ""
+    var actionAiOrganize: String = base?.actionAiOrganize ?: ""
+    var actionLocalSort: String = base?.actionLocalSort ?: ""
+    var actionToggleNight: String = base?.actionToggleNight ?: ""
+    var actionNone: String = base?.actionNone ?: ""
+    var backdropAuto: String = base?.backdropAuto ?: ""
+    var backdropAurora: String = base?.backdropAurora ?: ""
+    var backdropObsidian: String = base?.backdropObsidian ?: ""
+    var backdropCustom: String = base?.backdropCustom ?: ""
     // Banners / status messages
-    val removedFromHomeMsg: String,
-    val pinnedToHomeMsg: String,
-    val movedToPagePrefix: String
-) {
+    var removedFromHomeMsg: String = base?.removedFromHomeMsg ?: ""
+    var pinnedToHomeMsg: String = base?.pinnedToHomeMsg ?: ""
+    var movedToPagePrefix: String = base?.movedToPagePrefix ?: ""
+}
+
+@Immutable
+class VitroStrings internal constructor(b: VitroStringsBuilder) {
+    val langCode: String = b.langCode
+    val localeTag: String = b.localeTag
+    // Settings header & tabs
+    val settingsTitle: String = b.settingsTitle
+    val swipeHint: String = b.swipeHint
+    val tabThemes: String = b.tabThemes
+    val tabIcons: String = b.tabIcons
+    val tabGestures: String = b.tabGestures
+    val tabSystem: String = b.tabSystem
+    // Language & Beta
+    val languageTitle: String = b.languageTitle
+    val languageSubtitle: String = b.languageSubtitle
+    val ecoAutoTitle: String = b.ecoAutoTitle
+    val ecoAutoSubtitle: String = b.ecoAutoSubtitle
+    val oneHandTitle: String = b.oneHandTitle
+    val oneHandSubtitle: String = b.oneHandSubtitle
+    val betaCardTitle: String = b.betaCardTitle
+    val onboardingReplay: String = b.onboardingReplay
+    val copyDiagnostics: String = b.copyDiagnostics
+    val diagnosticsCopied: String = b.diagnosticsCopied
+    val privacyTitle: String = b.privacyTitle
+    val privacyBody: String = b.privacyBody
+    val whatsNewTitle: String = b.whatsNewTitle
+    val whatsNewBody: String = b.whatsNewBody
+    // Onboarding
+    val welcomeTitle: String = b.welcomeTitle
+    val welcomeSubtitle: String = b.welcomeSubtitle
+    val stepLangStyle: String = b.stepLangStyle
+    val stepPermissions: String = b.stepPermissions
+    val stepReady: String = b.stepReady
+    val next: String = b.next
+    val back: String = b.back
+    val skip: String = b.skip
+    val getStarted: String = b.getStarted
+    val optionalNote: String = b.optionalNote
+    val defaultLauncherLabel: String = b.defaultLauncherLabel
+    val notifAccessLabel: String = b.notifAccessLabel
+    val usageAccessLabel: String = b.usageAccessLabel
+    val activeBadge: String = b.activeBadge
+    val enableBadge: String = b.enableBadge
+    val setBadge: String = b.setBadge
+    val compatBadgePrefix: String = b.compatBadgePrefix
+    // Settings body
+    val presetsTitle: String = b.presetsTitle
+    val presetMinimalSub: String = b.presetMinimalSub
+    val presetNeonSub: String = b.presetNeonSub
+    val presetCrystalSub: String = b.presetCrystalSub
+    val aiPersonalizeTitle: String = b.aiPersonalizeTitle
+    val aiPersonalizeDesc: String = b.aiPersonalizeDesc
+    val aiPreferencePlaceholder: String = b.aiPreferencePlaceholder
+    val localPresetBtn: String = b.localPresetBtn
+    val liquidGlassModeTitle: String = b.liquidGlassModeTitle
+    val modeAdaptive: String = b.modeAdaptive
+    val modeDay: String = b.modeDay
+    val modeNight: String = b.modeNight
+    val ecoManualTitle: String = b.ecoManualTitle
+    val ecoManualSub: String = b.ecoManualSub
+    val dailyThemesTitle: String = b.dailyThemesTitle
+    val dailyThemesSub: String = b.dailyThemesSub
+    val glassOpacityPrefix: String = b.glassOpacityPrefix
+    val blurIntensityPrefix: String = b.blurIntensityPrefix
+    val pickWallpaperBtn: String = b.pickWallpaperBtn
+    val wallpaperDimPrefix: String = b.wallpaperDimPrefix
+    val autoThemeWallpaperTitle: String = b.autoThemeWallpaperTitle
+    val autoThemeWallpaperSub: String = b.autoThemeWallpaperSub
+    val dynamicPaletteTitle: String = b.dynamicPaletteTitle
+    val dynamicPaletteSubEmpty: String = b.dynamicPaletteSubEmpty
+    val dynamicPaletteSubPrefix: String = b.dynamicPaletteSubPrefix
+    val wallpaperPlaylistTitle: String = b.wallpaperPlaylistTitle
+    val wallpaperPlaylistDesc: String = b.wallpaperPlaylistDesc
+    val addMultipleBtn: String = b.addMultipleBtn
+    val nextWallpaperBtn: String = b.nextWallpaperBtn
+    val rotationIntervalTitle: String = b.rotationIntervalTitle
+    val offLabel: String = b.offLabel
+    val livePreviewTitle: String = b.livePreviewTitle
+    val iconStyleTitle: String = b.iconStyleTitle
+    val iconSizePrefix: String = b.iconSizePrefix
+    val gridColumnsTitle: String = b.gridColumnsTitle
+    val iconPacksTitle: String = b.iconPacksTitle
+    val defaultIconPack: String = b.defaultIconPack
+    val iconPacksEmptyHint: String = b.iconPacksEmptyHint
+    val widgetsNotifsTitle: String = b.widgetsNotifsTitle
+    val showSmartWidgetsTitle: String = b.showSmartWidgetsTitle
+    val showSmartWidgetsSub: String = b.showSmartWidgetsSub
+    val showBadgesTitle: String = b.showBadgesTitle
+    val showBadgesSub: String = b.showBadgesSub
+    val showHomeLabelsTitle: String = b.showHomeLabelsTitle
+    val showHomeLabelsSub: String = b.showHomeLabelsSub
+    val showSearchBarTitle: String = b.showSearchBarTitle
+    val showSearchBarSub: String = b.showSearchBarSub
+    val experienceCardTitle: String = b.experienceCardTitle
+    val showGlassPillTitle: String = b.showGlassPillTitle
+    val showGlassPillSub: String = b.showGlassPillSub
+    val hapticsTitle: String = b.hapticsTitle
+    val hapticsSub: String = b.hapticsSub
+    val autoDriveTitle: String = b.autoDriveTitle
+    val autoDriveSub: String = b.autoDriveSub
+    val homeTitleFieldLabel: String = b.homeTitleFieldLabel
+    val permissionsSectionTitle: String = b.permissionsSectionTitle
+    val cloudBackupTitle: String = b.cloudBackupTitle
+    val syncNowBtn: String = b.syncNowBtn
+    val exportJsonBtn: String = b.exportJsonBtn
+    val importJsonBtn: String = b.importJsonBtn
+    val signOutBtn: String = b.signOutBtn
+    val personalKeyTitle: String = b.personalKeyTitle
+    val personalKeyDesc: String = b.personalKeyDesc
+    val testAndSaveBtn: String = b.testAndSaveBtn
+    val saveBtn: String = b.saveBtn
+    val cancelBtn: String = b.cancelBtn
+    val resetBtn: String = b.resetBtn
+    val deleteBtn: String = b.deleteBtn
+    val doneBtn: String = b.doneBtn
+    val addBtn: String = b.addBtn
+    val editBtn: String = b.editBtn
+    val resetDefaultsBtn: String = b.resetDefaultsBtn
+    val resetDialogTitle: String = b.resetDialogTitle
+    val resetDialogBody: String = b.resetDialogBody
+    // App Context Menu
+    val shortcutsTitle: String = b.shortcutsTitle
+    val moveLeft: String = b.moveLeft
+    val moveRight: String = b.moveRight
+    val moveToPageTitle: String = b.moveToPageTitle
+    val newPageShort: String = b.newPageShort
+    val renameLabel: String = b.renameLabel
+    val renameCustomLabel: String = b.renameCustomLabel
+    val displayNameLabel: String = b.displayNameLabel
+    val moveOnHome: String = b.moveOnHome
+    val removeFromHome: String = b.removeFromHome
+    val pinToHome: String = b.pinToHome
+    val removeFromDock: String = b.removeFromDock
+    val addToDock: String = b.addToDock
+    val unlockBiometric: String = b.unlockBiometric
+    val lockBiometric: String = b.lockBiometric
+    val restoreFromVault: String = b.restoreFromVault
+    val hideInVault: String = b.hideInVault
+    val appInfo: String = b.appInfo
+    val uninstall: String = b.uninstall
+    // Home & Edit Toolbar
+    val editHomeTitle: String = b.editHomeTitle
+    val movingPrefix: String = b.movingPrefix
+    val editHintNormal: String = b.editHintNormal
+    val editHintSelected: String = b.editHintSelected
+    val pillSettings: String = b.pillSettings
+    val pillWidget: String = b.pillWidget
+    val pillWallpaper: String = b.pillWallpaper
+    val pillPage: String = b.pillPage
+    val blockClock: String = b.blockClock
+    val blockAiWidget: String = b.blockAiWidget
+    val blockAndroidWidget: String = b.blockAndroidWidget
+    val blockFolders: String = b.blockFolders
+    val blockAppGrid: String = b.blockAppGrid
+    val showHomeBtn: String = b.showHomeBtn
+    val chooseAppForSlotTitle: String = b.chooseAppForSlotTitle
+    val searchAppPlaceholder: String = b.searchAppPlaceholder
+    val folderEmpty: String = b.folderEmpty
+    val folderAppsSuffix: String = b.folderAppsSuffix
+    // Smart Widgets & Clock
+    val activateWeatherLive: String = b.activateWeatherLive
+    val loadingWeather: String = b.loadingWeather
+    val refreshWeather: String = b.refreshWeather
+    val statusCharging: String = b.statusCharging
+    val statusEco: String = b.statusEco
+    val statusFluid: String = b.statusFluid
+    val tabLive: String = b.tabLive
+    val tabSystemShort: String = b.tabSystemShort
+    val aiAnalyzing: String = b.aiAnalyzing
+    val localSortReady: String = b.localSortReady
+    val aiReadyTitle: String = b.aiReadyTitle
+    val aiReadySubtitle: String = b.aiReadySubtitle
+    val localShortBtn: String = b.localShortBtn
+    val enableNotifTitle: String = b.enableNotifTitle
+    val enableNotifSubtitle: String = b.enableNotifSubtitle
+    val noNotificationsQuiet: String = b.noNotificationsQuiet
+    val batteryAndPerf: String = b.batteryAndPerf
+    val launcherActive: String = b.launcherActive
+    val launcherPreview: String = b.launcherPreview
+    val statsOn: String = b.statsOn
+    val statsLocal: String = b.statsLocal
+    // Glass Feed & Mini Widgets
+    val feedSearchPlaceholder: String = b.feedSearchPlaceholder
+    val quickTorch: String = b.quickTorch
+    val quickTorchOn: String = b.quickTorchOn
+    val quickCamera: String = b.quickCamera
+    val quickSearch: String = b.quickSearch
+    val quickSettings: String = b.quickSettings
+    val focusActivePrefix: String = b.focusActivePrefix
+    val mediaNoneActive: String = b.mediaNoneActive
+    val mediaNeedNotif: String = b.mediaNeedNotif
+    val mediaHint: String = b.mediaHint
+    val quickNotesTitle: String = b.quickNotesTitle
+    val quickNotePlaceholder: String = b.quickNotePlaceholder
+    val quickNotesEmpty: String = b.quickNotesEmpty
+    val screenTimeTitle: String = b.screenTimeTitle
+    val screenTimeDesc: String = b.screenTimeDesc
+    val screenTimeEmpty: String = b.screenTimeEmpty
+    val calendarTitle: String = b.calendarTitle
+    val calendarDesc: String = b.calendarDesc
+    val calendarEnableBtn: String = b.calendarEnableBtn
+    val calendarEmpty: String = b.calendarEmpty
+    val allDay: String = b.allDay
+    val countdownTitle: String = b.countdownTitle
+    val eventPlaceholder: String = b.eventPlaceholder
+    val daysPlaceholder: String = b.daysPlaceholder
+    val swipeWidgetsHint: String = b.swipeWidgetsHint
+    val inDaysPrefix: String = b.inDaysPrefix
+    val daysSuffix: String = b.daysSuffix
+    val topAppsTitle: String = b.topAppsTitle
+    val notifDigestTitle: String = b.notifDigestTitle
+    val notifDigestClean: String = b.notifDigestClean
+    val notifDigestNeedPerm: String = b.notifDigestNeedPerm
+    val androidWidgetsTitle: String = b.androidWidgetsTitle
+    val widgetsEmptyHint: String = b.widgetsEmptyHint
+    val chooseWidgetTitle: String = b.chooseWidgetTitle
+    val searchWidgetPlaceholder: String = b.searchWidgetPlaceholder
+    val loadingWidgets: String = b.loadingWidgets
+    val noWidgetsFound: String = b.noWidgetsFound
+    // App Drawer
+    val drawerTitle: String = b.drawerTitle
+    val drawerFoldersTab: String = b.drawerFoldersTab
+    val noFoldersYet: String = b.noFoldersYet
+    val noFoldersHint: String = b.noFoldersHint
+    val newFolderTitle: String = b.newFolderTitle
+    val folderNameLabel: String = b.folderNameLabel
+    val filterAppsLabel: String = b.filterAppsLabel
+    val createBtn: String = b.createBtn
+    val selectedSuffix: String = b.selectedSuffix
+    // Focus profiles
+    val focusAll: String = b.focusAll
+    val focusAllDesc: String = b.focusAllDesc
+    val focusHome: String = b.focusHome
+    val focusHomeDesc: String = b.focusHomeDesc
+    val focusWork: String = b.focusWork
+    val focusWorkDesc: String = b.focusWorkDesc
+    val focusEvening: String = b.focusEvening
+    val focusEveningDesc: String = b.focusEveningDesc
+    val focusDrive: String = b.focusDrive
+    val focusDriveDesc: String = b.focusDriveDesc
+    // Enum labels
+    val iconLiquidGlass: String = b.iconLiquidGlass
+    val iconFrostedMono: String = b.iconFrostedMono
+    val iconClassic: String = b.iconClassic
+    val iconMinimalOutline: String = b.iconMinimalOutline
+    val gestureSwipeUp: String = b.gestureSwipeUp
+    val gestureSwipeDown: String = b.gestureSwipeDown
+    val gestureDoubleTap: String = b.gestureDoubleTap
+    val gesturePinchIn: String = b.gesturePinchIn
+    val gestureTwoFingerUp: String = b.gestureTwoFingerUp
+    val actionOpenDrawer: String = b.actionOpenDrawer
+    val actionGlobalSearch: String = b.actionGlobalSearch
+    val actionOpenVault: String = b.actionOpenVault
+    val actionThemeStudio: String = b.actionThemeStudio
+    val actionAiOrganize: String = b.actionAiOrganize
+    val actionLocalSort: String = b.actionLocalSort
+    val actionToggleNight: String = b.actionToggleNight
+    val actionNone: String = b.actionNone
+    val backdropAuto: String = b.backdropAuto
+    val backdropAurora: String = b.backdropAurora
+    val backdropObsidian: String = b.backdropObsidian
+    val backdropCustom: String = b.backdropCustom
+    // Banners / status messages
+    val removedFromHomeMsg: String = b.removedFromHomeMsg
+    val pinnedToHomeMsg: String = b.pinnedToHomeMsg
+    val movedToPagePrefix: String = b.movedToPagePrefix
+
     val isEnglish: Boolean get() = langCode == "en"
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is VitroStrings && langCode == other.langCode)
+
+    override fun hashCode(): Int = langCode.hashCode()
+
+    override fun toString(): String = "VitroStrings(langCode=$langCode)"
 
     fun dayLabel(dayKey: String): String = when (langCode) {
         "en" -> when (dayKey) {
@@ -370,6 +647,11 @@ data class VitroStrings(
     }
 }
 
+private fun buildVitroStrings(
+    base: VitroStrings? = null,
+    block: VitroStringsBuilder.() -> Unit
+): VitroStrings = VitroStrings(VitroStringsBuilder(base).apply(block))
+
 fun resolveVitroStrings(appLanguageCode: String): VitroStrings {
     val lang = when (AppLanguage.fromCode(appLanguageCode)) {
         AppLanguage.RO -> "ro"
@@ -399,1184 +681,1188 @@ fun resolveVitroStrings(appLanguageCode: String): VitroStrings {
     }
 }
 
-private val roStrings = VitroStrings(
-    langCode = "ro",
-    localeTag = "ro-RO",
-    settingsTitle = "Personalizare VitroOS",
-    swipeHint = "Glisează ↓",
-    tabThemes = "Teme",
-    tabIcons = "Iconițe",
-    tabGestures = "Gesturi",
-    tabSystem = "Sistem & Cloud",
-    languageTitle = "Limbă aplicație",
-    languageSubtitle = "Se schimbă instant pe Android 7–16+ fără repornire",
-    ecoAutoTitle = "Mod Eco automat (Baterie / RAM redus)",
-    ecoAutoSubtitle = "Reduce blur-ul și animațiile automat la Economisire baterie sau telefoane modeste",
-    oneHandTitle = "Mod O singură mână",
-    oneHandSubtitle = "Coboară ceasul și iconițele mai aproape de deget pe ecrane mari",
-    betaCardTitle = "Beta & Compatibilitate telefoane",
-    onboardingReplay = "Deschide ghidul de bun venit",
-    copyDiagnostics = "Copiază raport diagnostic beta",
-    diagnosticsCopied = "Raport copiat în clipboard!",
-    privacyTitle = "Despre & Confidențialitate",
-    privacyBody = "Aplicațiile, notițele, fundalurile și aranjamentul rămân local pe telefon (sincronizarea Google Cloud e opțională). Meteo folosește locația aproximativă doar la cerere; Gemini AI primește date doar când apeși actualizare.",
-    whatsNewTitle = "Ce e nou în v1.9.1 Beta",
-    whatsNewBody = "• Ștergere și mutare fiabilă a aplicațiilor între paginile Home (inclusiv 1-tap din meniu)\n• Traducere completă a interfeței la schimbarea limbii\n• 6 limbi internaționale + Auto (RO, EN, ES, FR, DE, IT)\n• Ghid de bun venit și Mod Eco automat",
-    welcomeTitle = "Bun venit în VitroOS",
-    welcomeSubtitle = "Launcher Liquid Glass adaptiv, optimizat pentru mai multe modele de telefoane și versiuni Android.",
-    stepLangStyle = "Limbă și stil inițial",
-    stepPermissions = "Permisiuni opționale",
-    stepReady = "Gata de pornire",
-    next = "Înainte",
-    back = "Înapoi",
-    skip = "Sari",
-    getStarted = "Începe cu VitroOS",
-    optionalNote = "Toate permisiunile de mai jos sunt opționale — le poți activa oricând din Setări.",
-    defaultLauncherLabel = "Setează ca launcher implicit",
-    notifAccessLabel = "Notificări live & control media",
-    usageAccessLabel = "Screen Time & sortare inteligentă",
-    activeBadge = "Activ",
-    enableBadge = "Activează",
-    setBadge = "SETEAZĂ",
-    compatBadgePrefix = "Detectat",
-    presetsTitle = "Presetări vizuale 1-tap",
-    presetMinimalSub = "Aerisit, curat",
-    presetNeonSub = "Contrast ridicat",
-    presetCrystalSub = "Luminos, clar",
-    aiPersonalizeTitle = "Configurează automat după stilul tău",
-    aiPersonalizeDesc = "Descrie cum vrei să arate VitroOS, iar Gemini AI ajustează tema, grila, iconițele și dock-ul.",
-    aiPreferencePlaceholder = "Preferințele tale…",
-    localPresetBtn = "Preset local",
-    liquidGlassModeTitle = "Mod Liquid Glass",
-    modeAdaptive = "Adaptiv",
-    modeDay = "Zi Luminos",
-    modeNight = "Noapte Obsidian",
-    ecoManualTitle = "Mod Economic (baterie redusă)",
-    ecoManualSub = "Dezactivează blur-ul continuu și reflexia animată",
-    dailyThemesTitle = "Teme zilnice automate",
-    dailyThemesSub = "Schimbă automat paleta Liquid Glass Luni–Duminică",
-    glassOpacityPrefix = "Transparență sticlă",
-    blurIntensityPrefix = "Intensitate blur",
-    pickWallpaperBtn = "Alege fundal din galerie",
-    wallpaperDimPrefix = "Contrast / întunecare fundal",
-    autoThemeWallpaperTitle = "Mod Zi / Noapte automat după wallpaper",
-    autoThemeWallpaperSub = "Fundal întunecat → Noapte • Fundal luminos → Zi",
-    dynamicPaletteTitle = "Paletă dinamică din wallpaper",
-    dynamicPaletteSubEmpty = "Extrage automat culoarea dominantă a fundalului",
-    dynamicPaletteSubPrefix = "Nuanță detectată",
-    wallpaperPlaylistTitle = "Galerie wallpaper automată",
-    wallpaperPlaylistDesc = "Alege mai multe imagini, iar VitroOS le schimbă automat la intervalul ales.",
-    addMultipleBtn = "Adaugă mai multe",
-    nextWallpaperBtn = "Următorul",
-    rotationIntervalTitle = "Interval schimbare automată:",
-    offLabel = "Oprit",
-    livePreviewTitle = "Previzualizare live",
-    iconStyleTitle = "Stil iconițe integrate",
-    iconSizePrefix = "Dimensiune iconițe",
-    gridColumnsTitle = "Coloane grilă (Home & Sertar)",
-    iconPacksTitle = "Pachete de iconițe instalate (ADW/Nova)",
-    defaultIconPack = "VitroOS Implicit",
-    iconPacksEmptyHint = "Instalează orice pachet ADW/Nova/Lawnchair pentru a-l activa aici instant.",
-    widgetsNotifsTitle = "Widgeturi & Notificări",
-    showSmartWidgetsTitle = "Widgeturi inteligente pe Home",
-    showSmartWidgetsSub = "Afișează AI Focus, Notificări Live și Stare Sistem",
-    showBadgesTitle = "Badge-uri notificări pe iconițe",
-    showBadgesSub = "Afișează numărul alertelor necitite în timp real",
-    showHomeLabelsTitle = "Etichete aplicații pe Home",
-    showHomeLabelsSub = "Ascunde numele pentru un aspect minimalist curat",
-    showSearchBarTitle = "Bară căutare pe Home",
-    showSearchBarSub = "Afișează bara de căutare rapidă deasupra dock-ului",
-    experienceCardTitle = "Experiență VitroOS v1.9.1 Beta",
-    showGlassPillTitle = "Glass Pill live sus (central)",
-    showGlassPillSub = "Pastilă compactă sus-centru care apare doar când ai notificări",
-    hapticsTitle = "Feedback haptic rafinat",
-    hapticsSub = "Micro-vibrații discrete pentru sertar, seif și mod Focus",
-    autoDriveTitle = "Mod Condus auto (Bluetooth / Mașină)",
-    autoDriveSub = "Activează profilul Condus la conectarea audio Bluetooth",
-    homeTitleFieldLabel = "Titlu pagină principală",
-    permissionsSectionTitle = "Permisiuni sistem Android",
-    cloudBackupTitle = "Backup Cloud Firestore",
-    syncNowBtn = "Sincronizează acum în cloud",
-    exportJsonBtn = "Export JSON",
-    importJsonBtn = "Import JSON",
-    signOutBtn = "Deconectare",
-    personalKeyTitle = "Cheie personală Gemini AI",
-    personalKeyDesc = "Lipește o cheie gratuită din Google AI Studio (salvată exclusiv local pe telefon).",
-    testAndSaveBtn = "Testează & Salvează",
-    saveBtn = "Salvează",
-    cancelBtn = "Anulează",
-    resetBtn = "Resetează",
-    deleteBtn = "Șterge",
-    doneBtn = "Gata",
-    addBtn = "Adaugă",
-    editBtn = "Editează",
-    resetDefaultsBtn = "Resetează la setările implicite",
-    resetDialogTitle = "Resetezi la setările implicite?",
-    resetDialogBody = "Temele, stilul sticlei, grila și aspectul Home revin la valorile implicite. Aplicațiile ascunse și cheia Gemini rămân intacte.",
-    shortcutsTitle = "Shortcut-uri rapide",
-    moveLeft = "Mută stânga",
-    moveRight = "Mută dreapta",
-    moveToPageTitle = "Mută pe pagina Home:",
-    newPageShort = "+Pag",
-    renameLabel = "Redenumește",
-    renameCustomLabel = "Redenumește (personalizat)",
-    displayNameLabel = "Nume afișat",
-    moveOnHome = "Mută pe ecranul Home",
-    removeFromHome = "Scoate de pe ecranul Home",
-    pinToHome = "Fixează pe ecranul Home",
-    removeFromDock = "Elimină din dock",
-    addToDock = "Adaugă în dock",
-    unlockBiometric = "Deblochează biometric",
-    lockBiometric = "Blochează cu amprentă / față",
-    restoreFromVault = "Restaurează din Seiful Privat",
-    hideInVault = "Ascunde în Seiful Privat",
-    appInfo = "Informații aplicație",
-    uninstall = "Dezinstalează",
-    editHomeTitle = "Editare ecran Home",
-    movingPrefix = "Mută",
-    editHintNormal = "Trage aplicațiile oriunde • Atinge × pentru a scoate",
-    editHintSelected = "Atinge orice căsuță din grilă pentru a muta aplicația acolo.",
-    pillSettings = "Setări",
-    pillWidget = "Widget",
-    pillWallpaper = "Fundal",
-    pillPage = "Pagină",
-    blockClock = "Ceas",
-    blockAiWidget = "Widget AI",
-    blockAndroidWidget = "Widget Android",
-    blockFolders = "Foldere fixate",
-    blockAppGrid = "Grilă aplicații",
-    showHomeBtn = "Arată ecranul Home",
-    chooseAppForSlotTitle = "Alege o aplicație pentru această căsuță",
-    searchAppPlaceholder = "Caută aplicație…",
-    folderEmpty = "Folder gol",
-    folderAppsSuffix = "apl.",
-    activateWeatherLive = "Activează meteo live",
-    loadingWeather = "Se încarcă meteo…",
-    refreshWeather = "Actualizează meteo",
-    statusCharging = "ÎNCARCĂ",
-    statusEco = "ECO",
-    statusFluid = "FLUID",
-    tabLive = "Live",
-    tabSystemShort = "Sistem",
-    aiAnalyzing = "Gemini AI analizează obiceiurile…",
-    localSortReady = "Sortare locală disponibilă",
-    aiReadyTitle = "Organizare inteligentă pregătită",
-    aiReadySubtitle = "Alege Gemini AI sau „Sortează local” pentru organizare instantă.",
-    localShortBtn = "Local",
-    enableNotifTitle = "Activează notificările în timp real",
-    enableNotifSubtitle = "Afișează badge-uri și alerte push live direct pe widget.",
-    noNotificationsQuiet = "Totul este liniștit. Notificările noi vor apărea aici instant.",
-    batteryAndPerf = "Baterie & performanță",
-    launcherActive = "Launcher: Activ",
-    launcherPreview = "Launcher: Previzualizare",
-    statsOn = "Statistici: ON",
-    statsLocal = "Statistici: Local",
-    feedSearchPlaceholder = "Caută aplicații sau întreabă Gemini AI…",
-    quickTorch = "Lanternă",
-    quickTorchOn = "Pornită",
-    quickCamera = "Cameră",
-    quickSearch = "Caută",
-    quickSettings = "Setări",
-    focusActivePrefix = "Mod Focus activ",
-    mediaNoneActive = "Nicio redare activă",
-    mediaNeedNotif = "Activează accesul la notificări pentru control media",
-    mediaHint = "Pornește Spotify / YouTube pentru control rapid",
-    quickNotesTitle = "Notițe rapide & Mini Todo",
-    quickNotePlaceholder = "Scrie o notiță rapidă…",
-    quickNotesEmpty = "Nu ai notițe salvate încă.",
-    screenTimeTitle = "Screen Time azi",
-    screenTimeDesc = "Activează accesul la Statistici de utilizare pentru minutele per aplicație.",
-    screenTimeEmpty = "Nu s-au acumulat încă suficiente date azi.",
-    calendarTitle = "Calendarul zilei",
-    calendarDesc = "Oferă acces la Calendar pentru a vedea evenimentele următoare.",
-    calendarEnableBtn = "Activează Calendar",
-    calendarEmpty = "Niciun eveniment în următoarele 7 zile.",
-    allDay = "Toată ziua",
-    countdownTitle = "Numărătoare inversă",
-    eventPlaceholder = "Eveniment…",
-    daysPlaceholder = "Zile",
-    swipeWidgetsHint = "Glisează sus/jos între widgeturi.",
-    inDaysPrefix = "în",
-    daysSuffix = "zile",
-    topAppsTitle = "Cele mai folosite acum",
-    notifDigestTitle = "Rezumat notificări",
-    notifDigestClean = "Totul este curat — nicio alertă nouă.",
-    notifDigestNeedPerm = "Oferă acces la notificări pentru rezumat live.",
-    androidWidgetsTitle = "Widgeturi Android",
-    widgetsEmptyHint = "Atinge „Adaugă” pentru widgeturi Android native într-o ramă de sticlă.",
-    chooseWidgetTitle = "Alege un widget",
-    searchWidgetPlaceholder = "Caută widget…",
-    loadingWidgets = "Se încarcă widgeturile disponibile…",
-    noWidgetsFound = "Nu s-au găsit widgeturi instalate.",
-    drawerTitle = "Sertar aplicații",
-    drawerFoldersTab = "Foldere",
-    noFoldersYet = "Niciun folder încă",
-    noFoldersHint = "Apasă „Local” pentru grupare instantă offline sau butonul folder nou.",
-    newFolderTitle = "Folder nou",
-    folderNameLabel = "Nume folder",
-    filterAppsLabel = "Filtrează aplicații",
-    createBtn = "Creează",
-    selectedSuffix = "selectate",
-    focusAll = "Toate",
-    focusAllDesc = "Afișează toate aplicațiile",
-    focusHome = "Acasă",
-    focusHomeDesc = "Media, social și relaxare",
-    focusWork = "Muncă",
-    focusWorkDesc = "Mail, notițe și utilitare",
-    focusEvening = "Seară",
-    focusEveningDesc = "Lumină calmă și media",
-    focusDrive = "Condus",
-    focusDriveDesc = "Hărți, telefon și muzică",
-    iconLiquidGlass = "Liquid Glass Color",
-    iconFrostedMono = "Clear Glass (Mono)",
-    iconClassic = "Clasic (Default)",
-    iconMinimalOutline = "Contur Minimal",
-    gestureSwipeUp = "Glisare în sus",
-    gestureSwipeDown = "Glisare în jos",
-    gestureDoubleTap = "Dublă atingere",
-    gesturePinchIn = "Ciupire ecran",
-    gestureTwoFingerUp = "Glisare 2 degete sus",
-    actionOpenDrawer = "Deschide sertarul",
-    actionGlobalSearch = "Căutare globală",
-    actionOpenVault = "Seif privat (biometric)",
-    actionThemeStudio = "Studio teme & setări",
-    actionAiOrganize = "Optimizează cu Gemini AI",
-    actionLocalSort = "Sortare locală rapidă",
-    actionToggleNight = "Comută zi / noapte",
-    actionNone = "Nicio acțiune",
-    backdropAuto = "Auto zi/noapte",
-    backdropAurora = "Aurora Zi",
-    backdropObsidian = "Obsidian Noapte",
-    backdropCustom = "Foto personală",
-    removedFromHomeMsg = "Eliminată de pe ecranul Home.",
-    pinnedToHomeMsg = "Adăugată pe ecranul Home.",
+private val roStrings = buildVitroStrings {
+    langCode = "ro"
+    localeTag = "ro-RO"
+    settingsTitle = "Personalizare VitroOS"
+    swipeHint = "Glisează ↓"
+    tabThemes = "Teme"
+    tabIcons = "Iconițe"
+    tabGestures = "Gesturi"
+    tabSystem = "Sistem & Cloud"
+    languageTitle = "Limbă aplicație"
+    languageSubtitle = "Se schimbă instant pe Android 7–16+ fără repornire"
+    ecoAutoTitle = "Mod Eco automat (Baterie / RAM redus)"
+    ecoAutoSubtitle = "Reduce blur-ul și animațiile automat la Economisire baterie sau telefoane modeste"
+    oneHandTitle = "Mod O singură mână"
+    oneHandSubtitle = "Coboară ceasul și iconițele mai aproape de deget pe ecrane mari"
+    betaCardTitle = "Beta & Compatibilitate telefoane"
+    onboardingReplay = "Deschide ghidul de bun venit"
+    copyDiagnostics = "Copiază raport diagnostic beta"
+    diagnosticsCopied = "Raport copiat în clipboard!"
+    privacyTitle = "Despre & Confidențialitate"
+    privacyBody = "Aplicațiile, notițele, fundalurile și aranjamentul rămân local pe telefon (sincronizarea Google Cloud e opțională). Meteo folosește locația aproximativă doar la cerere; Gemini AI primește date doar când apeși actualizare."
+    whatsNewTitle = "Ce e nou în v1.9.2 Beta"
+    whatsNewBody = "• Corectat crash-ul la pornire (force close)\n• Ștergere și mutare fiabilă a aplicațiilor între paginile Home (inclusiv 1-tap din meniu)\n• Traducere completă a interfeței la schimbarea limbii\n• 6 limbi internaționale + Auto (RO, EN, ES, FR, DE, IT)"
+    welcomeTitle = "Bun venit în VitroOS"
+    welcomeSubtitle = "Launcher Liquid Glass adaptiv, optimizat pentru mai multe modele de telefoane și versiuni Android."
+    stepLangStyle = "Limbă și stil inițial"
+    stepPermissions = "Permisiuni opționale"
+    stepReady = "Gata de pornire"
+    next = "Înainte"
+    back = "Înapoi"
+    skip = "Sari"
+    getStarted = "Începe cu VitroOS"
+    optionalNote = "Toate permisiunile de mai jos sunt opționale — le poți activa oricând din Setări."
+    defaultLauncherLabel = "Setează ca launcher implicit"
+    notifAccessLabel = "Notificări live & control media"
+    usageAccessLabel = "Screen Time & sortare inteligentă"
+    activeBadge = "Activ"
+    enableBadge = "Activează"
+    setBadge = "SETEAZĂ"
+    compatBadgePrefix = "Detectat"
+    presetsTitle = "Presetări vizuale 1-tap"
+    presetMinimalSub = "Aerisit, curat"
+    presetNeonSub = "Contrast ridicat"
+    presetCrystalSub = "Luminos, clar"
+    aiPersonalizeTitle = "Configurează automat după stilul tău"
+    aiPersonalizeDesc = "Descrie cum vrei să arate VitroOS, iar Gemini AI ajustează tema, grila, iconițele și dock-ul."
+    aiPreferencePlaceholder = "Preferințele tale…"
+    localPresetBtn = "Preset local"
+    liquidGlassModeTitle = "Mod Liquid Glass"
+    modeAdaptive = "Adaptiv"
+    modeDay = "Zi Luminos"
+    modeNight = "Noapte Obsidian"
+    ecoManualTitle = "Mod Economic (baterie redusă)"
+    ecoManualSub = "Dezactivează blur-ul continuu și reflexia animată"
+    dailyThemesTitle = "Teme zilnice automate"
+    dailyThemesSub = "Schimbă automat paleta Liquid Glass Luni–Duminică"
+    glassOpacityPrefix = "Transparență sticlă"
+    blurIntensityPrefix = "Intensitate blur"
+    pickWallpaperBtn = "Alege fundal din galerie"
+    wallpaperDimPrefix = "Contrast / întunecare fundal"
+    autoThemeWallpaperTitle = "Mod Zi / Noapte automat după wallpaper"
+    autoThemeWallpaperSub = "Fundal întunecat → Noapte • Fundal luminos → Zi"
+    dynamicPaletteTitle = "Paletă dinamică din wallpaper"
+    dynamicPaletteSubEmpty = "Extrage automat culoarea dominantă a fundalului"
+    dynamicPaletteSubPrefix = "Nuanță detectată"
+    wallpaperPlaylistTitle = "Galerie wallpaper automată"
+    wallpaperPlaylistDesc = "Alege mai multe imagini, iar VitroOS le schimbă automat la intervalul ales."
+    addMultipleBtn = "Adaugă mai multe"
+    nextWallpaperBtn = "Următorul"
+    rotationIntervalTitle = "Interval schimbare automată:"
+    offLabel = "Oprit"
+    livePreviewTitle = "Previzualizare live"
+    iconStyleTitle = "Stil iconițe integrate"
+    iconSizePrefix = "Dimensiune iconițe"
+    gridColumnsTitle = "Coloane grilă (Home & Sertar)"
+    iconPacksTitle = "Pachete de iconițe instalate (ADW/Nova)"
+    defaultIconPack = "VitroOS Implicit"
+    iconPacksEmptyHint = "Instalează orice pachet ADW/Nova/Lawnchair pentru a-l activa aici instant."
+    widgetsNotifsTitle = "Widgeturi & Notificări"
+    showSmartWidgetsTitle = "Widgeturi inteligente pe Home"
+    showSmartWidgetsSub = "Afișează AI Focus, Notificări Live și Stare Sistem"
+    showBadgesTitle = "Badge-uri notificări pe iconițe"
+    showBadgesSub = "Afișează numărul alertelor necitite în timp real"
+    showHomeLabelsTitle = "Etichete aplicații pe Home"
+    showHomeLabelsSub = "Ascunde numele pentru un aspect minimalist curat"
+    showSearchBarTitle = "Bară căutare pe Home"
+    showSearchBarSub = "Afișează bara de căutare rapidă deasupra dock-ului"
+    experienceCardTitle = "Experiență VitroOS v1.9.2 Beta"
+    showGlassPillTitle = "Glass Pill live sus (central)"
+    showGlassPillSub = "Pastilă compactă sus-centru care apare doar când ai notificări"
+    hapticsTitle = "Feedback haptic rafinat"
+    hapticsSub = "Micro-vibrații discrete pentru sertar, seif și mod Focus"
+    autoDriveTitle = "Mod Condus auto (Bluetooth / Mașină)"
+    autoDriveSub = "Activează profilul Condus la conectarea audio Bluetooth"
+    homeTitleFieldLabel = "Titlu pagină principală"
+    permissionsSectionTitle = "Permisiuni sistem Android"
+    cloudBackupTitle = "Backup Cloud Firestore"
+    syncNowBtn = "Sincronizează acum în cloud"
+    exportJsonBtn = "Export JSON"
+    importJsonBtn = "Import JSON"
+    signOutBtn = "Deconectare"
+    personalKeyTitle = "Cheie personală Gemini AI"
+    personalKeyDesc = "Lipește o cheie gratuită din Google AI Studio (salvată exclusiv local pe telefon)."
+    testAndSaveBtn = "Testează & Salvează"
+    saveBtn = "Salvează"
+    cancelBtn = "Anulează"
+    resetBtn = "Resetează"
+    deleteBtn = "Șterge"
+    doneBtn = "Gata"
+    addBtn = "Adaugă"
+    editBtn = "Editează"
+    resetDefaultsBtn = "Resetează la setările implicite"
+    resetDialogTitle = "Resetezi la setările implicite?"
+    resetDialogBody = "Temele, stilul sticlei, grila și aspectul Home revin la valorile implicite. Aplicațiile ascunse și cheia Gemini rămân intacte."
+    shortcutsTitle = "Shortcut-uri rapide"
+    moveLeft = "Mută stânga"
+    moveRight = "Mută dreapta"
+    moveToPageTitle = "Mută pe pagina Home:"
+    newPageShort = "+Pag"
+    renameLabel = "Redenumește"
+    renameCustomLabel = "Redenumește (personalizat)"
+    displayNameLabel = "Nume afișat"
+    moveOnHome = "Mută pe ecranul Home"
+    removeFromHome = "Scoate de pe ecranul Home"
+    pinToHome = "Fixează pe ecranul Home"
+    removeFromDock = "Elimină din dock"
+    addToDock = "Adaugă în dock"
+    unlockBiometric = "Deblochează biometric"
+    lockBiometric = "Blochează cu amprentă / față"
+    restoreFromVault = "Restaurează din Seiful Privat"
+    hideInVault = "Ascunde în Seiful Privat"
+    appInfo = "Informații aplicație"
+    uninstall = "Dezinstalează"
+    editHomeTitle = "Editare ecran Home"
+    movingPrefix = "Mută"
+    editHintNormal = "Trage aplicațiile oriunde • Atinge × pentru a scoate"
+    editHintSelected = "Atinge orice căsuță din grilă pentru a muta aplicația acolo."
+    pillSettings = "Setări"
+    pillWidget = "Widget"
+    pillWallpaper = "Fundal"
+    pillPage = "Pagină"
+    blockClock = "Ceas"
+    blockAiWidget = "Widget AI"
+    blockAndroidWidget = "Widget Android"
+    blockFolders = "Foldere fixate"
+    blockAppGrid = "Grilă aplicații"
+    showHomeBtn = "Arată ecranul Home"
+    chooseAppForSlotTitle = "Alege o aplicație pentru această căsuță"
+    searchAppPlaceholder = "Caută aplicație…"
+    folderEmpty = "Folder gol"
+    folderAppsSuffix = "apl."
+    activateWeatherLive = "Activează meteo live"
+    loadingWeather = "Se încarcă meteo…"
+    refreshWeather = "Actualizează meteo"
+    statusCharging = "ÎNCARCĂ"
+    statusEco = "ECO"
+    statusFluid = "FLUID"
+    tabLive = "Live"
+    tabSystemShort = "Sistem"
+    aiAnalyzing = "Gemini AI analizează obiceiurile…"
+    localSortReady = "Sortare locală disponibilă"
+    aiReadyTitle = "Organizare inteligentă pregătită"
+    aiReadySubtitle = "Alege Gemini AI sau „Sortează local” pentru organizare instantă."
+    localShortBtn = "Local"
+    enableNotifTitle = "Activează notificările în timp real"
+    enableNotifSubtitle = "Afișează badge-uri și alerte push live direct pe widget."
+    noNotificationsQuiet = "Totul este liniștit. Notificările noi vor apărea aici instant."
+    batteryAndPerf = "Baterie & performanță"
+    launcherActive = "Launcher: Activ"
+    launcherPreview = "Launcher: Previzualizare"
+    statsOn = "Statistici: ON"
+    statsLocal = "Statistici: Local"
+    feedSearchPlaceholder = "Caută aplicații sau întreabă Gemini AI…"
+    quickTorch = "Lanternă"
+    quickTorchOn = "Pornită"
+    quickCamera = "Cameră"
+    quickSearch = "Caută"
+    quickSettings = "Setări"
+    focusActivePrefix = "Mod Focus activ"
+    mediaNoneActive = "Nicio redare activă"
+    mediaNeedNotif = "Activează accesul la notificări pentru control media"
+    mediaHint = "Pornește Spotify / YouTube pentru control rapid"
+    quickNotesTitle = "Notițe rapide & Mini Todo"
+    quickNotePlaceholder = "Scrie o notiță rapidă…"
+    quickNotesEmpty = "Nu ai notițe salvate încă."
+    screenTimeTitle = "Screen Time azi"
+    screenTimeDesc = "Activează accesul la Statistici de utilizare pentru minutele per aplicație."
+    screenTimeEmpty = "Nu s-au acumulat încă suficiente date azi."
+    calendarTitle = "Calendarul zilei"
+    calendarDesc = "Oferă acces la Calendar pentru a vedea evenimentele următoare."
+    calendarEnableBtn = "Activează Calendar"
+    calendarEmpty = "Niciun eveniment în următoarele 7 zile."
+    allDay = "Toată ziua"
+    countdownTitle = "Numărătoare inversă"
+    eventPlaceholder = "Eveniment…"
+    daysPlaceholder = "Zile"
+    swipeWidgetsHint = "Glisează sus/jos între widgeturi."
+    inDaysPrefix = "în"
+    daysSuffix = "zile"
+    topAppsTitle = "Cele mai folosite acum"
+    notifDigestTitle = "Rezumat notificări"
+    notifDigestClean = "Totul este curat — nicio alertă nouă."
+    notifDigestNeedPerm = "Oferă acces la notificări pentru rezumat live."
+    androidWidgetsTitle = "Widgeturi Android"
+    widgetsEmptyHint = "Atinge „Adaugă” pentru widgeturi Android native într-o ramă de sticlă."
+    chooseWidgetTitle = "Alege un widget"
+    searchWidgetPlaceholder = "Caută widget…"
+    loadingWidgets = "Se încarcă widgeturile disponibile…"
+    noWidgetsFound = "Nu s-au găsit widgeturi instalate."
+    drawerTitle = "Sertar aplicații"
+    drawerFoldersTab = "Foldere"
+    noFoldersYet = "Niciun folder încă"
+    noFoldersHint = "Apasă „Local” pentru grupare instantă offline sau butonul folder nou."
+    newFolderTitle = "Folder nou"
+    folderNameLabel = "Nume folder"
+    filterAppsLabel = "Filtrează aplicații"
+    createBtn = "Creează"
+    selectedSuffix = "selectate"
+    focusAll = "Toate"
+    focusAllDesc = "Afișează toate aplicațiile"
+    focusHome = "Acasă"
+    focusHomeDesc = "Media, social și relaxare"
+    focusWork = "Muncă"
+    focusWorkDesc = "Mail, notițe și utilitare"
+    focusEvening = "Seară"
+    focusEveningDesc = "Lumină calmă și media"
+    focusDrive = "Condus"
+    focusDriveDesc = "Hărți, telefon și muzică"
+    iconLiquidGlass = "Liquid Glass Color"
+    iconFrostedMono = "Clear Glass (Mono)"
+    iconClassic = "Clasic (Default)"
+    iconMinimalOutline = "Contur Minimal"
+    gestureSwipeUp = "Glisare în sus"
+    gestureSwipeDown = "Glisare în jos"
+    gestureDoubleTap = "Dublă atingere"
+    gesturePinchIn = "Ciupire ecran"
+    gestureTwoFingerUp = "Glisare 2 degete sus"
+    actionOpenDrawer = "Deschide sertarul"
+    actionGlobalSearch = "Căutare globală"
+    actionOpenVault = "Seif privat (biometric)"
+    actionThemeStudio = "Studio teme & setări"
+    actionAiOrganize = "Optimizează cu Gemini AI"
+    actionLocalSort = "Sortare locală rapidă"
+    actionToggleNight = "Comută zi / noapte"
+    actionNone = "Nicio acțiune"
+    backdropAuto = "Auto zi/noapte"
+    backdropAurora = "Aurora Zi"
+    backdropObsidian = "Obsidian Noapte"
+    backdropCustom = "Foto personală"
+    removedFromHomeMsg = "Eliminată de pe ecranul Home."
+    pinnedToHomeMsg = "Adăugată pe ecranul Home."
     movedToPagePrefix = "Mutată pe pagina"
-)
+}
 
-private val enStrings = VitroStrings(
-    langCode = "en",
-    localeTag = "en-US",
-    settingsTitle = "Customize VitroOS",
-    swipeHint = "Swipe ↓",
-    tabThemes = "Themes",
-    tabIcons = "Icons",
-    tabGestures = "Gestures",
-    tabSystem = "System & Cloud",
-    languageTitle = "App Language",
-    languageSubtitle = "Switches instantly across Android 7–16+ without restarting",
-    ecoAutoTitle = "Auto Eco mode (Battery / Low-RAM)",
-    ecoAutoSubtitle = "Reduces blur and animations automatically on Battery Saver or entry-level phones",
-    oneHandTitle = "One-handed mode",
-    oneHandSubtitle = "Brings clock and icons lower for comfortable reach on large screens",
-    betaCardTitle = "Beta & Device Compatibility",
-    onboardingReplay = "Open welcome guide",
-    copyDiagnostics = "Copy beta diagnostics",
-    diagnosticsCopied = "Diagnostics copied!",
-    privacyTitle = "About & Privacy",
-    privacyBody = "Your apps, notes, wallpapers, and layout stay locally on your phone (Google Cloud sync is optional). Weather uses coarse location only on request; Gemini AI only receives data when you tap refresh.",
-    whatsNewTitle = "What's new in v1.9.1 Beta",
-    whatsNewBody = "• Reliable Home app removal and page-to-page moving (plus 1-tap menu)\n• Full UI translation when switching language\n• 6 international languages + Auto (RO, EN, ES, FR, DE, IT)\n• Welcome guide and Auto Eco mode",
-    welcomeTitle = "Welcome to VitroOS",
-    welcomeSubtitle = "Adaptive Liquid Glass launcher built for smooth performance across Android phones.",
-    stepLangStyle = "Language & initial style",
-    stepPermissions = "Optional permissions",
-    stepReady = "Ready to launch",
-    next = "Next",
-    back = "Back",
-    skip = "Skip",
-    getStarted = "Start using VitroOS",
-    optionalNote = "All permissions below are optional — you can enable or change them anytime in Settings.",
-    defaultLauncherLabel = "Set as default launcher",
-    notifAccessLabel = "Live notifications & media",
-    usageAccessLabel = "Screen Time & smart sorting",
-    activeBadge = "Active",
-    enableBadge = "Enable",
-    setBadge = "SET",
-    compatBadgePrefix = "Detected",
-    presetsTitle = "1-tap visual presets",
-    presetMinimalSub = "Airy, clean",
-    presetNeonSub = "High contrast",
-    presetCrystalSub = "Bright, crisp",
-    aiPersonalizeTitle = "Auto-configure for your style",
-    aiPersonalizeDesc = "Describe how VitroOS should look, and Gemini AI adjusts theme, grid, icons, and dock.",
-    aiPreferencePlaceholder = "Your preferences…",
-    localPresetBtn = "Local preset",
-    liquidGlassModeTitle = "Liquid Glass Mode",
-    modeAdaptive = "Adaptive",
-    modeDay = "Bright Day",
-    modeNight = "Obsidian Night",
-    ecoManualTitle = "Eco Mode (low battery)",
-    ecoManualSub = "Disables continuous blur and animated shimmer",
-    dailyThemesTitle = "Automatic daily themes",
-    dailyThemesSub = "Automatically rotates Liquid Glass palette Mon–Sun",
-    glassOpacityPrefix = "Glass opacity",
-    blurIntensityPrefix = "Blur intensity",
-    pickWallpaperBtn = "Pick wallpaper from gallery",
-    wallpaperDimPrefix = "Wallpaper dim / contrast",
-    autoThemeWallpaperTitle = "Auto Day / Night from wallpaper",
-    autoThemeWallpaperSub = "Dark wallpaper → Night • Bright wallpaper → Day",
-    dynamicPaletteTitle = "Dynamic wallpaper palette",
-    dynamicPaletteSubEmpty = "Automatically extracts the dominant wallpaper color",
-    dynamicPaletteSubPrefix = "Detected hue",
-    wallpaperPlaylistTitle = "Auto wallpaper gallery",
-    wallpaperPlaylistDesc = "Pick multiple images and VitroOS rotates them automatically on your schedule.",
-    addMultipleBtn = "Add multiple",
-    nextWallpaperBtn = "Next",
-    rotationIntervalTitle = "Auto-change interval:",
-    offLabel = "Off",
-    livePreviewTitle = "Live preview",
-    iconStyleTitle = "Built-in icon style",
-    iconSizePrefix = "Icon size",
-    gridColumnsTitle = "Grid columns (Home & Drawer)",
-    iconPacksTitle = "Installed icon packs (ADW/Nova)",
-    defaultIconPack = "VitroOS Default",
-    iconPacksEmptyHint = "Install any ADW/Nova/Lawnchair icon pack to activate it here.",
-    widgetsNotifsTitle = "Widgets & Notifications",
-    showSmartWidgetsTitle = "Smart widgets on Home",
-    showSmartWidgetsSub = "Shows AI Focus, Live Notifications, and System status",
-    showBadgesTitle = "Notification badges on icons",
-    showBadgesSub = "Shows unread alert counts in real time",
-    showHomeLabelsTitle = "App labels on Home",
-    showHomeLabelsSub = "Hide names for a cleaner minimalist look",
-    showSearchBarTitle = "Search bar on Home",
-    showSearchBarSub = "Shows quick search bar above the dock",
-    experienceCardTitle = "VitroOS v1.9.1 Beta Experience",
-    showGlassPillTitle = "Top Live Glass Pill (centered)",
-    showGlassPillSub = "Compact top pill shown only when notifications or media are active",
-    hapticsTitle = "Refined haptic feedback",
-    hapticsSub = "Subtle micro-vibrations for drawer, vault, and Focus mode",
-    autoDriveTitle = "Auto Drive mode (Bluetooth / Car)",
-    autoDriveSub = "Activates Drive profile when Bluetooth car audio connects",
-    homeTitleFieldLabel = "Home page title",
-    permissionsSectionTitle = "Android System Permissions",
-    cloudBackupTitle = "Firestore Cloud Backup",
-    syncNowBtn = "Sync to cloud now",
-    exportJsonBtn = "Export JSON",
-    importJsonBtn = "Import JSON",
-    signOutBtn = "Sign out",
-    personalKeyTitle = "Personal Gemini AI Key",
-    personalKeyDesc = "Paste a free Google AI Studio key (stored locally on your device only).",
-    testAndSaveBtn = "Test & Save",
-    saveBtn = "Save",
-    cancelBtn = "Cancel",
-    resetBtn = "Reset",
-    deleteBtn = "Delete",
-    doneBtn = "Done",
-    addBtn = "Add",
-    editBtn = "Edit",
-    resetDefaultsBtn = "Reset to defaults",
-    resetDialogTitle = "Reset to defaults?",
-    resetDialogBody = "Themes, glass style, grid, and Home layout will reset. Hidden apps and Gemini key stay intact.",
-    shortcutsTitle = "Quick shortcuts",
-    moveLeft = "Move left",
-    moveRight = "Move right",
-    moveToPageTitle = "Move to Home page:",
-    newPageShort = "+Pg",
-    renameLabel = "Rename",
-    renameCustomLabel = "Rename (custom)",
-    displayNameLabel = "Display name",
-    moveOnHome = "Move on Home screen",
-    removeFromHome = "Remove from Home",
-    pinToHome = "Pin to Home screen",
-    removeFromDock = "Remove from dock",
-    addToDock = "Add to dock",
-    unlockBiometric = "Unlock biometric",
-    lockBiometric = "Lock with fingerprint / face",
-    restoreFromVault = "Restore from Private Vault",
-    hideInVault = "Hide in Private Vault",
-    appInfo = "App info",
-    uninstall = "Uninstall",
-    editHomeTitle = "Edit Home Screen",
-    movingPrefix = "Move",
-    editHintNormal = "Drag apps anywhere • Tap × to remove",
-    editHintSelected = "Tap any grid cell to move the app there.",
-    pillSettings = "Settings",
-    pillWidget = "Widget",
-    pillWallpaper = "Backdrop",
-    pillPage = "Page",
-    blockClock = "Clock",
-    blockAiWidget = "AI Widget",
-    blockAndroidWidget = "Android Widget",
-    blockFolders = "Pinned Folders",
-    blockAppGrid = "App Grid",
-    showHomeBtn = "Show Home Screen",
-    chooseAppForSlotTitle = "Choose an app for this slot",
-    searchAppPlaceholder = "Search app…",
-    folderEmpty = "Empty folder",
-    folderAppsSuffix = "apps",
-    activateWeatherLive = "Enable live weather",
-    loadingWeather = "Loading weather…",
-    refreshWeather = "Refresh weather",
-    statusCharging = "CHARGING",
-    statusEco = "ECO",
-    statusFluid = "FLUID",
-    tabLive = "Live",
-    tabSystemShort = "System",
-    aiAnalyzing = "Gemini AI is analyzing your habits…",
-    localSortReady = "Local sorting ready",
-    aiReadyTitle = "Smart organization ready",
-    aiReadySubtitle = "Use Gemini AI or Local sort for instant organization.",
-    localShortBtn = "Local",
-    enableNotifTitle = "Enable real-time notifications",
-    enableNotifSubtitle = "Show live badges and push alerts directly on the widget.",
-    noNotificationsQuiet = "All quiet. New notifications will appear here instantly.",
-    batteryAndPerf = "Battery & performance",
-    launcherActive = "Launcher: Active",
-    launcherPreview = "Launcher: Preview",
-    statsOn = "Stats: ON",
-    statsLocal = "Stats: Local",
-    feedSearchPlaceholder = "Search apps or ask Gemini AI…",
-    quickTorch = "Torch",
-    quickTorchOn = "On",
-    quickCamera = "Camera",
-    quickSearch = "Search",
-    quickSettings = "Settings",
-    focusActivePrefix = "Active Focus Mode",
-    mediaNoneActive = "No active playback",
-    mediaNeedNotif = "Enable notification access for media controls",
-    mediaHint = "Start Spotify / YouTube for quick controls",
-    quickNotesTitle = "Quick Notes & Mini Todo",
-    quickNotePlaceholder = "Write a quick note…",
-    quickNotesEmpty = "No saved notes yet.",
-    screenTimeTitle = "Screen Time Today",
-    screenTimeDesc = "Enable Usage Stats access to see today's minutes per app.",
-    screenTimeEmpty = "Not enough usage data collected yet today.",
-    calendarTitle = "Today's Calendar",
-    calendarDesc = "Grant Calendar access to see upcoming events in glass.",
-    calendarEnableBtn = "Enable Calendar",
-    calendarEmpty = "No events in the next 7 days.",
-    allDay = "All day",
-    countdownTitle = "Countdown",
-    eventPlaceholder = "Event…",
-    daysPlaceholder = "Days",
-    swipeWidgetsHint = "Swipe up/down between widgets.",
-    inDaysPrefix = "in",
-    daysSuffix = "days",
-    topAppsTitle = "Most used right now",
-    notifDigestTitle = "Notification Digest",
-    notifDigestClean = "All clear — no new alerts.",
-    notifDigestNeedPerm = "Grant notification access for live summary.",
-    androidWidgetsTitle = "Android Widgets",
-    widgetsEmptyHint = "Tap Add to place native Android widgets inside a glass frame.",
-    chooseWidgetTitle = "Choose a widget",
-    searchWidgetPlaceholder = "Search widget…",
-    loadingWidgets = "Loading available widgets…",
-    noWidgetsFound = "No installed widgets found.",
-    drawerTitle = "App Drawer",
-    drawerFoldersTab = "Folders",
-    noFoldersYet = "No folders yet",
-    noFoldersHint = "Tap Local for instant offline grouping or the new folder button.",
-    newFolderTitle = "New folder",
-    folderNameLabel = "Folder name",
-    filterAppsLabel = "Filter apps",
-    createBtn = "Create",
-    selectedSuffix = "selected",
-    focusAll = "All",
-    focusAllDesc = "Shows all applications",
-    focusHome = "Home",
-    focusHomeDesc = "Media, social & relaxation",
-    focusWork = "Work",
-    focusWorkDesc = "Mail, notes & utilities",
-    focusEvening = "Evening",
-    focusEveningDesc = "Calm light & media",
-    focusDrive = "Drive",
-    focusDriveDesc = "Maps, phone & music",
-    iconLiquidGlass = "Liquid Glass Color",
-    iconFrostedMono = "Clear Glass (Mono)",
-    iconClassic = "Classic (Default)",
-    iconMinimalOutline = "Minimal Outline",
-    gestureSwipeUp = "Swipe up",
-    gestureSwipeDown = "Swipe down",
-    gestureDoubleTap = "Double tap",
-    gesturePinchIn = "Pinch in",
-    gestureTwoFingerUp = "2-finger swipe up",
-    actionOpenDrawer = "Open app drawer",
-    actionGlobalSearch = "Global search",
-    actionOpenVault = "Private vault (biometric)",
-    actionThemeStudio = "Theme studio & settings",
-    actionAiOrganize = "Optimize with Gemini AI",
-    actionLocalSort = "Quick local sort",
-    actionToggleNight = "Toggle day / night",
-    actionNone = "No action",
-    backdropAuto = "Auto day/night",
-    backdropAurora = "Aurora Day",
-    backdropObsidian = "Obsidian Night",
-    backdropCustom = "Custom photo",
-    removedFromHomeMsg = "Removed from Home screen.",
-    pinnedToHomeMsg = "Added to Home screen.",
+private val enStrings = buildVitroStrings {
+    langCode = "en"
+    localeTag = "en-US"
+    settingsTitle = "Customize VitroOS"
+    swipeHint = "Swipe ↓"
+    tabThemes = "Themes"
+    tabIcons = "Icons"
+    tabGestures = "Gestures"
+    tabSystem = "System & Cloud"
+    languageTitle = "App Language"
+    languageSubtitle = "Switches instantly across Android 7–16+ without restarting"
+    ecoAutoTitle = "Auto Eco mode (Battery / Low-RAM)"
+    ecoAutoSubtitle = "Reduces blur and animations automatically on Battery Saver or entry-level phones"
+    oneHandTitle = "One-handed mode"
+    oneHandSubtitle = "Brings clock and icons lower for comfortable reach on large screens"
+    betaCardTitle = "Beta & Device Compatibility"
+    onboardingReplay = "Open welcome guide"
+    copyDiagnostics = "Copy beta diagnostics"
+    diagnosticsCopied = "Diagnostics copied!"
+    privacyTitle = "About & Privacy"
+    privacyBody = "Your apps, notes, wallpapers, and layout stay locally on your phone (Google Cloud sync is optional). Weather uses coarse location only on request; Gemini AI only receives data when you tap refresh."
+    whatsNewTitle = "What's new in v1.9.2 Beta"
+    whatsNewBody = "• Fixed startup force-close crash\n• Reliable Home app removal and page-to-page moving (plus 1-tap menu)\n• Full UI translation when switching language\n• 6 international languages + Auto (RO, EN, ES, FR, DE, IT)"
+    welcomeTitle = "Welcome to VitroOS"
+    welcomeSubtitle = "Adaptive Liquid Glass launcher built for smooth performance across Android phones."
+    stepLangStyle = "Language & initial style"
+    stepPermissions = "Optional permissions"
+    stepReady = "Ready to launch"
+    next = "Next"
+    back = "Back"
+    skip = "Skip"
+    getStarted = "Start using VitroOS"
+    optionalNote = "All permissions below are optional — you can enable or change them anytime in Settings."
+    defaultLauncherLabel = "Set as default launcher"
+    notifAccessLabel = "Live notifications & media"
+    usageAccessLabel = "Screen Time & smart sorting"
+    activeBadge = "Active"
+    enableBadge = "Enable"
+    setBadge = "SET"
+    compatBadgePrefix = "Detected"
+    presetsTitle = "1-tap visual presets"
+    presetMinimalSub = "Airy, clean"
+    presetNeonSub = "High contrast"
+    presetCrystalSub = "Bright, crisp"
+    aiPersonalizeTitle = "Auto-configure for your style"
+    aiPersonalizeDesc = "Describe how VitroOS should look, and Gemini AI adjusts theme, grid, icons, and dock."
+    aiPreferencePlaceholder = "Your preferences…"
+    localPresetBtn = "Local preset"
+    liquidGlassModeTitle = "Liquid Glass Mode"
+    modeAdaptive = "Adaptive"
+    modeDay = "Bright Day"
+    modeNight = "Obsidian Night"
+    ecoManualTitle = "Eco Mode (low battery)"
+    ecoManualSub = "Disables continuous blur and animated shimmer"
+    dailyThemesTitle = "Automatic daily themes"
+    dailyThemesSub = "Automatically rotates Liquid Glass palette Mon–Sun"
+    glassOpacityPrefix = "Glass opacity"
+    blurIntensityPrefix = "Blur intensity"
+    pickWallpaperBtn = "Pick wallpaper from gallery"
+    wallpaperDimPrefix = "Wallpaper dim / contrast"
+    autoThemeWallpaperTitle = "Auto Day / Night from wallpaper"
+    autoThemeWallpaperSub = "Dark wallpaper → Night • Bright wallpaper → Day"
+    dynamicPaletteTitle = "Dynamic wallpaper palette"
+    dynamicPaletteSubEmpty = "Automatically extracts the dominant wallpaper color"
+    dynamicPaletteSubPrefix = "Detected hue"
+    wallpaperPlaylistTitle = "Auto wallpaper gallery"
+    wallpaperPlaylistDesc = "Pick multiple images and VitroOS rotates them automatically on your schedule."
+    addMultipleBtn = "Add multiple"
+    nextWallpaperBtn = "Next"
+    rotationIntervalTitle = "Auto-change interval:"
+    offLabel = "Off"
+    livePreviewTitle = "Live preview"
+    iconStyleTitle = "Built-in icon style"
+    iconSizePrefix = "Icon size"
+    gridColumnsTitle = "Grid columns (Home & Drawer)"
+    iconPacksTitle = "Installed icon packs (ADW/Nova)"
+    defaultIconPack = "VitroOS Default"
+    iconPacksEmptyHint = "Install any ADW/Nova/Lawnchair icon pack to activate it here."
+    widgetsNotifsTitle = "Widgets & Notifications"
+    showSmartWidgetsTitle = "Smart widgets on Home"
+    showSmartWidgetsSub = "Shows AI Focus, Live Notifications, and System status"
+    showBadgesTitle = "Notification badges on icons"
+    showBadgesSub = "Shows unread alert counts in real time"
+    showHomeLabelsTitle = "App labels on Home"
+    showHomeLabelsSub = "Hide names for a cleaner minimalist look"
+    showSearchBarTitle = "Search bar on Home"
+    showSearchBarSub = "Shows quick search bar above the dock"
+    experienceCardTitle = "VitroOS v1.9.2 Beta Experience"
+    showGlassPillTitle = "Top Live Glass Pill (centered)"
+    showGlassPillSub = "Compact top pill shown only when notifications or media are active"
+    hapticsTitle = "Refined haptic feedback"
+    hapticsSub = "Subtle micro-vibrations for drawer, vault, and Focus mode"
+    autoDriveTitle = "Auto Drive mode (Bluetooth / Car)"
+    autoDriveSub = "Activates Drive profile when Bluetooth car audio connects"
+    homeTitleFieldLabel = "Home page title"
+    permissionsSectionTitle = "Android System Permissions"
+    cloudBackupTitle = "Firestore Cloud Backup"
+    syncNowBtn = "Sync to cloud now"
+    exportJsonBtn = "Export JSON"
+    importJsonBtn = "Import JSON"
+    signOutBtn = "Sign out"
+    personalKeyTitle = "Personal Gemini AI Key"
+    personalKeyDesc = "Paste a free Google AI Studio key (stored locally on your device only)."
+    testAndSaveBtn = "Test & Save"
+    saveBtn = "Save"
+    cancelBtn = "Cancel"
+    resetBtn = "Reset"
+    deleteBtn = "Delete"
+    doneBtn = "Done"
+    addBtn = "Add"
+    editBtn = "Edit"
+    resetDefaultsBtn = "Reset to defaults"
+    resetDialogTitle = "Reset to defaults?"
+    resetDialogBody = "Themes, glass style, grid, and Home layout will reset. Hidden apps and Gemini key stay intact."
+    shortcutsTitle = "Quick shortcuts"
+    moveLeft = "Move left"
+    moveRight = "Move right"
+    moveToPageTitle = "Move to Home page:"
+    newPageShort = "+Pg"
+    renameLabel = "Rename"
+    renameCustomLabel = "Rename (custom)"
+    displayNameLabel = "Display name"
+    moveOnHome = "Move on Home screen"
+    removeFromHome = "Remove from Home"
+    pinToHome = "Pin to Home screen"
+    removeFromDock = "Remove from dock"
+    addToDock = "Add to dock"
+    unlockBiometric = "Unlock biometric"
+    lockBiometric = "Lock with fingerprint / face"
+    restoreFromVault = "Restore from Private Vault"
+    hideInVault = "Hide in Private Vault"
+    appInfo = "App info"
+    uninstall = "Uninstall"
+    editHomeTitle = "Edit Home Screen"
+    movingPrefix = "Move"
+    editHintNormal = "Drag apps anywhere • Tap × to remove"
+    editHintSelected = "Tap any grid cell to move the app there."
+    pillSettings = "Settings"
+    pillWidget = "Widget"
+    pillWallpaper = "Backdrop"
+    pillPage = "Page"
+    blockClock = "Clock"
+    blockAiWidget = "AI Widget"
+    blockAndroidWidget = "Android Widget"
+    blockFolders = "Pinned Folders"
+    blockAppGrid = "App Grid"
+    showHomeBtn = "Show Home Screen"
+    chooseAppForSlotTitle = "Choose an app for this slot"
+    searchAppPlaceholder = "Search app…"
+    folderEmpty = "Empty folder"
+    folderAppsSuffix = "apps"
+    activateWeatherLive = "Enable live weather"
+    loadingWeather = "Loading weather…"
+    refreshWeather = "Refresh weather"
+    statusCharging = "CHARGING"
+    statusEco = "ECO"
+    statusFluid = "FLUID"
+    tabLive = "Live"
+    tabSystemShort = "System"
+    aiAnalyzing = "Gemini AI is analyzing your habits…"
+    localSortReady = "Local sorting ready"
+    aiReadyTitle = "Smart organization ready"
+    aiReadySubtitle = "Use Gemini AI or Local sort for instant organization."
+    localShortBtn = "Local"
+    enableNotifTitle = "Enable real-time notifications"
+    enableNotifSubtitle = "Show live badges and push alerts directly on the widget."
+    noNotificationsQuiet = "All quiet. New notifications will appear here instantly."
+    batteryAndPerf = "Battery & performance"
+    launcherActive = "Launcher: Active"
+    launcherPreview = "Launcher: Preview"
+    statsOn = "Stats: ON"
+    statsLocal = "Stats: Local"
+    feedSearchPlaceholder = "Search apps or ask Gemini AI…"
+    quickTorch = "Torch"
+    quickTorchOn = "On"
+    quickCamera = "Camera"
+    quickSearch = "Search"
+    quickSettings = "Settings"
+    focusActivePrefix = "Active Focus Mode"
+    mediaNoneActive = "No active playback"
+    mediaNeedNotif = "Enable notification access for media controls"
+    mediaHint = "Start Spotify / YouTube for quick controls"
+    quickNotesTitle = "Quick Notes & Mini Todo"
+    quickNotePlaceholder = "Write a quick note…"
+    quickNotesEmpty = "No saved notes yet."
+    screenTimeTitle = "Screen Time Today"
+    screenTimeDesc = "Enable Usage Stats access to see today's minutes per app."
+    screenTimeEmpty = "Not enough usage data collected yet today."
+    calendarTitle = "Today's Calendar"
+    calendarDesc = "Grant Calendar access to see upcoming events in glass."
+    calendarEnableBtn = "Enable Calendar"
+    calendarEmpty = "No events in the next 7 days."
+    allDay = "All day"
+    countdownTitle = "Countdown"
+    eventPlaceholder = "Event…"
+    daysPlaceholder = "Days"
+    swipeWidgetsHint = "Swipe up/down between widgets."
+    inDaysPrefix = "in"
+    daysSuffix = "days"
+    topAppsTitle = "Most used right now"
+    notifDigestTitle = "Notification Digest"
+    notifDigestClean = "All clear — no new alerts."
+    notifDigestNeedPerm = "Grant notification access for live summary."
+    androidWidgetsTitle = "Android Widgets"
+    widgetsEmptyHint = "Tap Add to place native Android widgets inside a glass frame."
+    chooseWidgetTitle = "Choose a widget"
+    searchWidgetPlaceholder = "Search widget…"
+    loadingWidgets = "Loading available widgets…"
+    noWidgetsFound = "No installed widgets found."
+    drawerTitle = "App Drawer"
+    drawerFoldersTab = "Folders"
+    noFoldersYet = "No folders yet"
+    noFoldersHint = "Tap Local for instant offline grouping or the new folder button."
+    newFolderTitle = "New folder"
+    folderNameLabel = "Folder name"
+    filterAppsLabel = "Filter apps"
+    createBtn = "Create"
+    selectedSuffix = "selected"
+    focusAll = "All"
+    focusAllDesc = "Shows all applications"
+    focusHome = "Home"
+    focusHomeDesc = "Media, social & relaxation"
+    focusWork = "Work"
+    focusWorkDesc = "Mail, notes & utilities"
+    focusEvening = "Evening"
+    focusEveningDesc = "Calm light & media"
+    focusDrive = "Drive"
+    focusDriveDesc = "Maps, phone & music"
+    iconLiquidGlass = "Liquid Glass Color"
+    iconFrostedMono = "Clear Glass (Mono)"
+    iconClassic = "Classic (Default)"
+    iconMinimalOutline = "Minimal Outline"
+    gestureSwipeUp = "Swipe up"
+    gestureSwipeDown = "Swipe down"
+    gestureDoubleTap = "Double tap"
+    gesturePinchIn = "Pinch in"
+    gestureTwoFingerUp = "2-finger swipe up"
+    actionOpenDrawer = "Open app drawer"
+    actionGlobalSearch = "Global search"
+    actionOpenVault = "Private vault (biometric)"
+    actionThemeStudio = "Theme studio & settings"
+    actionAiOrganize = "Optimize with Gemini AI"
+    actionLocalSort = "Quick local sort"
+    actionToggleNight = "Toggle day / night"
+    actionNone = "No action"
+    backdropAuto = "Auto day/night"
+    backdropAurora = "Aurora Day"
+    backdropObsidian = "Obsidian Night"
+    backdropCustom = "Custom photo"
+    removedFromHomeMsg = "Removed from Home screen."
+    pinnedToHomeMsg = "Added to Home screen."
     movedToPagePrefix = "Moved to page"
-)
+}
 
-private val esStrings = enStrings.copy(
-    langCode = "es",
-    localeTag = "es-ES",
-    settingsTitle = "Personalizar VitroOS",
-    swipeHint = "Desliza ↓",
-    tabThemes = "Temas",
-    tabIcons = "Iconos",
-    tabGestures = "Gestos",
-    tabSystem = "Sistema y Nube",
-    languageTitle = "Idioma de la app",
-    languageSubtitle = "Cambia al instante en Android 7–16+ sin reiniciar",
-    ecoAutoTitle = "Modo Eco automático (Batería / RAM baja)",
-    ecoAutoSubtitle = "Reduce desenfoque y animaciones automáticamente en ahorro de batería",
-    oneHandTitle = "Modo una mano",
-    oneHandSubtitle = "Baja el reloj y los iconos para alcanzarlos mejor",
-    betaCardTitle = "Beta y compatibilidad",
-    onboardingReplay = "Abrir guía de bienvenida",
-    copyDiagnostics = "Copiar diagnóstico beta",
-    diagnosticsCopied = "¡Diagnóstico copiado!",
-    privacyTitle = "Acerca de y privacidad",
-    whatsNewTitle = "Novedades en v1.9.1 Beta",
-    welcomeTitle = "Bienvenido a VitroOS",
-    welcomeSubtitle = "Launcher Liquid Glass adaptativo para todo tipo de teléfonos Android.",
-    stepLangStyle = "Idioma y estilo inicial",
-    stepPermissions = "Permisos opcionales",
-    stepReady = "Listo para empezar",
-    next = "Siguiente",
-    back = "Atrás",
-    skip = "Omitir",
-    getStarted = "Empezar con VitroOS",
-    defaultLauncherLabel = "Definir como launcher predeterminado",
-    notifAccessLabel = "Notificaciones y control multimedia",
-    usageAccessLabel = "Tiempo de pantalla y orden inteligente",
-    activeBadge = "Activo",
-    enableBadge = "Activar",
-    setBadge = "AJUSTAR",
-    compatBadgePrefix = "Detectado",
-    presetsTitle = "Ajustes visuales 1-tap",
-    presetMinimalSub = "Aireado, limpio",
-    presetNeonSub = "Alto contraste",
-    presetCrystalSub = "Brillante, claro",
-    liquidGlassModeTitle = "Modo Liquid Glass",
-    modeAdaptive = "Adaptativo",
-    modeDay = "Día Luminoso",
-    modeNight = "Noche Obsidiana",
-    ecoManualTitle = "Modo Eco (batería baja)",
-    dailyThemesTitle = "Temas diarios automáticos",
-    glassOpacityPrefix = "Opacidad del cristal",
-    blurIntensityPrefix = "Intensidad de desenfoque",
-    pickWallpaperBtn = "Elegir fondo de la galería",
-    wallpaperDimPrefix = "Contraste / oscurecer fondo",
-    autoThemeWallpaperTitle = "Día / Noche automático según fondo",
-    dynamicPaletteTitle = "Paleta dinámica del fondo",
-    wallpaperPlaylistTitle = "Galería automática de fondos",
-    addMultipleBtn = "Añadir varias",
-    nextWallpaperBtn = "Siguiente",
-    rotationIntervalTitle = "Intervalo automático:",
-    offLabel = "Apagado",
-    livePreviewTitle = "Vista previa",
-    iconStyleTitle = "Estilo de iconos",
-    iconSizePrefix = "Tamaño de iconos",
-    gridColumnsTitle = "Columnas (Inicio y Cajón)",
-    widgetsNotifsTitle = "Widgets y notificaciones",
-    showSmartWidgetsTitle = "Widgets inteligentes en Inicio",
-    showBadgesTitle = "Insignias de notificación",
-    showHomeLabelsTitle = "Etiquetas en Inicio",
-    showSearchBarTitle = "Barra de búsqueda",
-    permissionsSectionTitle = "Permisos del sistema Android",
-    cloudBackupTitle = "Copia en la nube Firestore",
-    syncNowBtn = "Sincronizar ahora",
-    signOutBtn = "Cerrar sesión",
-    saveBtn = "Guardar",
-    cancelBtn = "Cancelar",
-    resetBtn = "Restablecer",
-    deleteBtn = "Eliminar",
-    doneBtn = "Listo",
-    addBtn = "Añadir",
-    editBtn = "Editar",
-    resetDefaultsBtn = "Restablecer valores",
-    shortcutsTitle = "Accesos rápidos",
-    moveLeft = "Mover izq.",
-    moveRight = "Mover der.",
-    moveToPageTitle = "Mover a página de Inicio:",
-    newPageShort = "+Pág",
-    renameLabel = "Renombrar",
-    renameCustomLabel = "Renombrar (personalizado)",
-    displayNameLabel = "Nombre visible",
-    moveOnHome = "Mover en pantalla Inicio",
-    removeFromHome = "Quitar de Inicio",
-    pinToHome = "Fijar en Inicio",
-    removeFromDock = "Quitar del dock",
-    addToDock = "Añadir al dock",
-    unlockBiometric = "Desbloquear con biometría",
-    lockBiometric = "Bloquear con huella / rostro",
-    restoreFromVault = "Restaurar de la Bóveda",
-    hideInVault = "Ocultar en la Bóveda",
-    appInfo = "Info de la app",
-    uninstall = "Desinstalar",
-    editHomeTitle = "Editar pantalla Inicio",
-    movingPrefix = "Mover",
-    editHintNormal = "Arrastra apps • Toca × para quitar",
-    editHintSelected = "Toca una casilla para mover la app allí.",
-    pillSettings = "Ajustes",
-    pillWidget = "Widget",
-    pillWallpaper = "Fondo",
-    pillPage = "Página",
-    blockClock = "Reloj",
-    blockAiWidget = "Widget IA",
-    blockAndroidWidget = "Widget Android",
-    blockFolders = "Carpetas fijas",
-    blockAppGrid = "Cuadrícula",
-    showHomeBtn = "Mostrar Inicio",
-    chooseAppForSlotTitle = "Elige una app para esta casilla",
-    searchAppPlaceholder = "Buscar app…",
-    folderEmpty = "Carpeta vacía",
-    activateWeatherLive = "Activar clima en vivo",
-    loadingWeather = "Cargando clima…",
-    refreshWeather = "Actualizar clima",
-    statusCharging = "CARGANDO",
-    statusEco = "ECO",
-    statusFluid = "FLUIDO",
-    tabSystemShort = "Sistema",
-    aiAnalyzing = "Gemini AI analiza tus hábitos…",
-    localSortReady = "Orden local disponible",
-    aiReadyTitle = "Organización lista",
-    batteryAndPerf = "Batería y rendimiento",
-    feedSearchPlaceholder = "Buscar apps o preguntar a Gemini AI…",
-    quickTorch = "Linterna",
-    quickTorchOn = "Encendida",
-    quickCamera = "Cámara",
-    quickSearch = "Buscar",
-    quickSettings = "Ajustes",
-    focusActivePrefix = "Modo Focus activo",
-    mediaNoneActive = "Sin reproducción activa",
-    quickNotesTitle = "Notas rápidas y Mini Todo",
-    quickNotePlaceholder = "Escribe una nota rápida…",
-    quickNotesEmpty = "Sin notas guardadas aún.",
-    screenTimeTitle = "Tiempo de pantalla hoy",
-    calendarTitle = "Calendario de hoy",
-    calendarEnableBtn = "Activar Calendario",
-    allDay = "Todo el día",
-    countdownTitle = "Cuenta atrás",
-    eventPlaceholder = "Evento…",
-    daysPlaceholder = "Días",
-    topAppsTitle = "Más usadas ahora",
-    notifDigestTitle = "Resumen de notificaciones",
-    notifDigestClean = "Todo limpio — sin alertas.",
-    androidWidgetsTitle = "Widgets Android",
-    chooseWidgetTitle = "Elegir un widget",
-    searchWidgetPlaceholder = "Buscar widget…",
-    drawerTitle = "Cajón de apps",
-    drawerFoldersTab = "Carpetas",
-    noFoldersYet = "Aún sin carpetas",
-    newFolderTitle = "Nueva carpeta",
-    folderNameLabel = "Nombre de carpeta",
-    filterAppsLabel = "Filtrar apps",
-    createBtn = "Crear",
-    selectedSuffix = "seleccionadas",
-    focusAll = "Todas",
-    focusHome = "Casa",
-    focusWork = "Trabajo",
-    focusEvening = "Noche",
-    focusDrive = "Conducir",
-    removedFromHomeMsg = "Quitada de la pantalla Inicio.",
-    pinnedToHomeMsg = "Añadida a Inicio.",
+private val esStrings = buildVitroStrings(base = enStrings) {
+    langCode = "es"
+    localeTag = "es-ES"
+    settingsTitle = "Personalizar VitroOS"
+    swipeHint = "Desliza ↓"
+    tabThemes = "Temas"
+    tabIcons = "Iconos"
+    tabGestures = "Gestos"
+    tabSystem = "Sistema y Nube"
+    languageTitle = "Idioma de la app"
+    languageSubtitle = "Cambia al instante en Android 7–16+ sin reiniciar"
+    ecoAutoTitle = "Modo Eco automático (Batería / RAM baja)"
+    ecoAutoSubtitle = "Reduce desenfoque y animaciones automáticamente en ahorro de batería"
+    oneHandTitle = "Modo una mano"
+    oneHandSubtitle = "Baja el reloj y los iconos para alcanzarlos mejor"
+    betaCardTitle = "Beta y compatibilidad"
+    onboardingReplay = "Abrir guía de bienvenida"
+    copyDiagnostics = "Copiar diagnóstico beta"
+    diagnosticsCopied = "¡Diagnóstico copiado!"
+    privacyTitle = "Acerca de y privacidad"
+    whatsNewTitle = "Novedades en v1.9.2 Beta"
+    welcomeTitle = "Bienvenido a VitroOS"
+    welcomeSubtitle = "Launcher Liquid Glass adaptativo para todo tipo de teléfonos Android."
+    stepLangStyle = "Idioma y estilo inicial"
+    stepPermissions = "Permisos opcionales"
+    stepReady = "Listo para empezar"
+    next = "Siguiente"
+    back = "Atrás"
+    skip = "Omitir"
+    getStarted = "Empezar con VitroOS"
+    defaultLauncherLabel = "Definir como launcher predeterminado"
+    notifAccessLabel = "Notificaciones y control multimedia"
+    usageAccessLabel = "Tiempo de pantalla y orden inteligente"
+    activeBadge = "Activo"
+    enableBadge = "Activar"
+    setBadge = "AJUSTAR"
+    compatBadgePrefix = "Detectado"
+    presetsTitle = "Ajustes visuales 1-tap"
+    presetMinimalSub = "Aireado, limpio"
+    presetNeonSub = "Alto contraste"
+    presetCrystalSub = "Brillante, claro"
+    liquidGlassModeTitle = "Modo Liquid Glass"
+    modeAdaptive = "Adaptativo"
+    modeDay = "Día Luminoso"
+    modeNight = "Noche Obsidiana"
+    ecoManualTitle = "Modo Eco (batería baja)"
+    dailyThemesTitle = "Temas diarios automáticos"
+    glassOpacityPrefix = "Opacidad del cristal"
+    blurIntensityPrefix = "Intensidad de desenfoque"
+    pickWallpaperBtn = "Elegir fondo de la galería"
+    wallpaperDimPrefix = "Contraste / oscurecer fondo"
+    autoThemeWallpaperTitle = "Día / Noche automático según fondo"
+    dynamicPaletteTitle = "Paleta dinámica del fondo"
+    wallpaperPlaylistTitle = "Galería automática de fondos"
+    addMultipleBtn = "Añadir varias"
+    nextWallpaperBtn = "Siguiente"
+    rotationIntervalTitle = "Intervalo automático:"
+    offLabel = "Apagado"
+    livePreviewTitle = "Vista previa"
+    iconStyleTitle = "Estilo de iconos"
+    iconSizePrefix = "Tamaño de iconos"
+    gridColumnsTitle = "Columnas (Inicio y Cajón)"
+    widgetsNotifsTitle = "Widgets y notificaciones"
+    showSmartWidgetsTitle = "Widgets inteligentes en Inicio"
+    showBadgesTitle = "Insignias de notificación"
+    showHomeLabelsTitle = "Etiquetas en Inicio"
+    showSearchBarTitle = "Barra de búsqueda"
+    experienceCardTitle = "Experiencia VitroOS v1.9.2 Beta"
+    permissionsSectionTitle = "Permisos del sistema Android"
+    cloudBackupTitle = "Copia en la nube Firestore"
+    syncNowBtn = "Sincronizar ahora"
+    signOutBtn = "Cerrar sesión"
+    saveBtn = "Guardar"
+    cancelBtn = "Cancelar"
+    resetBtn = "Restablecer"
+    deleteBtn = "Eliminar"
+    doneBtn = "Listo"
+    addBtn = "Añadir"
+    editBtn = "Editar"
+    resetDefaultsBtn = "Restablecer valores"
+    shortcutsTitle = "Accesos rápidos"
+    moveLeft = "Mover izq."
+    moveRight = "Mover der."
+    moveToPageTitle = "Mover a página de Inicio:"
+    newPageShort = "+Pág"
+    renameLabel = "Renombrar"
+    renameCustomLabel = "Renombrar (personalizado)"
+    displayNameLabel = "Nombre visible"
+    moveOnHome = "Mover en pantalla Inicio"
+    removeFromHome = "Quitar de Inicio"
+    pinToHome = "Fijar en Inicio"
+    removeFromDock = "Quitar del dock"
+    addToDock = "Añadir al dock"
+    unlockBiometric = "Desbloquear con biometría"
+    lockBiometric = "Bloquear con huella / rostro"
+    restoreFromVault = "Restaurar de la Bóveda"
+    hideInVault = "Ocultar en la Bóveda"
+    appInfo = "Info de la app"
+    uninstall = "Desinstalar"
+    editHomeTitle = "Editar pantalla Inicio"
+    movingPrefix = "Mover"
+    editHintNormal = "Arrastra apps • Toca × para quitar"
+    editHintSelected = "Toca una casilla para mover la app allí."
+    pillSettings = "Ajustes"
+    pillWidget = "Widget"
+    pillWallpaper = "Fondo"
+    pillPage = "Página"
+    blockClock = "Reloj"
+    blockAiWidget = "Widget IA"
+    blockAndroidWidget = "Widget Android"
+    blockFolders = "Carpetas fijas"
+    blockAppGrid = "Cuadrícula"
+    showHomeBtn = "Mostrar Inicio"
+    chooseAppForSlotTitle = "Elige una app para esta casilla"
+    searchAppPlaceholder = "Buscar app…"
+    folderEmpty = "Carpeta vacía"
+    activateWeatherLive = "Activar clima en vivo"
+    loadingWeather = "Cargando clima…"
+    refreshWeather = "Actualizar clima"
+    statusCharging = "CARGANDO"
+    statusEco = "ECO"
+    statusFluid = "FLUIDO"
+    tabSystemShort = "Sistema"
+    aiAnalyzing = "Gemini AI analiza tus hábitos…"
+    localSortReady = "Orden local disponible"
+    aiReadyTitle = "Organización lista"
+    batteryAndPerf = "Batería y rendimiento"
+    feedSearchPlaceholder = "Buscar apps o preguntar a Gemini AI…"
+    quickTorch = "Linterna"
+    quickTorchOn = "Encendida"
+    quickCamera = "Cámara"
+    quickSearch = "Buscar"
+    quickSettings = "Ajustes"
+    focusActivePrefix = "Modo Focus activo"
+    mediaNoneActive = "Sin reproducción activa"
+    quickNotesTitle = "Notas rápidas y Mini Todo"
+    quickNotePlaceholder = "Escribe una nota rápida…"
+    quickNotesEmpty = "Sin notas guardadas aún."
+    screenTimeTitle = "Tiempo de pantalla hoy"
+    calendarTitle = "Calendario de hoy"
+    calendarEnableBtn = "Activar Calendario"
+    allDay = "Todo el día"
+    countdownTitle = "Cuenta atrás"
+    eventPlaceholder = "Evento…"
+    daysPlaceholder = "Días"
+    topAppsTitle = "Más usadas ahora"
+    notifDigestTitle = "Resumen de notificaciones"
+    notifDigestClean = "Todo limpio — sin alertas."
+    androidWidgetsTitle = "Widgets Android"
+    chooseWidgetTitle = "Elegir un widget"
+    searchWidgetPlaceholder = "Buscar widget…"
+    drawerTitle = "Cajón de apps"
+    drawerFoldersTab = "Carpetas"
+    noFoldersYet = "Aún sin carpetas"
+    newFolderTitle = "Nueva carpeta"
+    folderNameLabel = "Nombre de carpeta"
+    filterAppsLabel = "Filtrar apps"
+    createBtn = "Crear"
+    selectedSuffix = "seleccionadas"
+    focusAll = "Todas"
+    focusHome = "Casa"
+    focusWork = "Trabajo"
+    focusEvening = "Noche"
+    focusDrive = "Conducir"
+    removedFromHomeMsg = "Quitada de la pantalla Inicio."
+    pinnedToHomeMsg = "Añadida a Inicio."
     movedToPagePrefix = "Movida a la página"
-)
+}
 
-private val frStrings = enStrings.copy(
-    langCode = "fr",
-    localeTag = "fr-FR",
-    settingsTitle = "Personnaliser VitroOS",
-    swipeHint = "Glisser ↓",
-    tabThemes = "Thèmes",
-    tabIcons = "Icônes",
-    tabGestures = "Gestes",
-    tabSystem = "Système & Cloud",
-    languageTitle = "Langue de l’app",
-    languageSubtitle = "Change instantanément sur Android 7–16+ sans redémarrer",
-    ecoAutoTitle = "Mode Éco auto (Batterie / RAM faible)",
-    ecoAutoSubtitle = "Réduit flou et animations en économie d'énergie",
-    oneHandTitle = "Mode une main",
-    oneHandSubtitle = "Abaisse l'horloge et les icônes pour un accès facile",
-    betaCardTitle = "Bêta & compatibilité",
-    onboardingReplay = "Ouvrir le guide d'accueil",
-    copyDiagnostics = "Copier diagnostic bêta",
-    diagnosticsCopied = "Diagnostic copié !",
-    privacyTitle = "À propos & confidentialité",
-    whatsNewTitle = "Nouveautés v1.9.1 Bêta",
-    welcomeTitle = "Bienvenue sur VitroOS",
-    welcomeSubtitle = "Lanceur Liquid Glass adaptatif conçu pour tous les téléphones Android.",
-    stepLangStyle = "Langue et style initial",
-    stepPermissions = "Autorisations optionnelles",
-    stepReady = "Prêt à démarrer",
-    next = "Suivant",
-    back = "Retour",
-    skip = "Passer",
-    getStarted = "Commencer avec VitroOS",
-    defaultLauncherLabel = "Définir comme lanceur par défaut",
-    notifAccessLabel = "Notifications & contrôle média",
-    usageAccessLabel = "Temps d'écran & tri intelligent",
-    activeBadge = "Actif",
-    enableBadge = "Activer",
-    setBadge = "RÉGLER",
-    compatBadgePrefix = "Détecté",
-    presetsTitle = "Préréglages visuels 1-tap",
-    presetMinimalSub = "Aéré, épuré",
-    presetNeonSub = "Haut contraste",
-    presetCrystalSub = "Lumineux, clair",
-    liquidGlassModeTitle = "Mode Liquid Glass",
-    modeAdaptive = "Adaptatif",
-    modeDay = "Jour Lumineux",
-    modeNight = "Nuit Obsidienne",
-    ecoManualTitle = "Mode Éco (batterie faible)",
-    dailyThemesTitle = "Thèmes quotidiens auto",
-    glassOpacityPrefix = "Opacité du verre",
-    blurIntensityPrefix = "Intensité du flou",
-    pickWallpaperBtn = "Choisir un fond d'écran",
-    wallpaperDimPrefix = "Contraste / assombrissement",
-    autoThemeWallpaperTitle = "Jour / Nuit auto selon le fond",
-    dynamicPaletteTitle = "Palette dynamique du fond",
-    wallpaperPlaylistTitle = "Galerie auto de fonds",
-    addMultipleBtn = "Ajouter plusieurs",
-    nextWallpaperBtn = "Suivant",
-    rotationIntervalTitle = "Intervalle auto :",
-    offLabel = "Arrêt",
-    livePreviewTitle = "Aperçu en direct",
-    iconStyleTitle = "Style d’icônes",
-    iconSizePrefix = "Taille des icônes",
-    gridColumnsTitle = "Colonnes (Accueil & Tiroir)",
-    widgetsNotifsTitle = "Widgets & Notifications",
-    showSmartWidgetsTitle = "Widgets intelligents",
-    showBadgesTitle = "Badges de notifications",
-    showHomeLabelsTitle = "Libellés sur l'accueil",
-    showSearchBarTitle = "Barre de recherche",
-    permissionsSectionTitle = "Autorisations Android",
-    cloudBackupTitle = "Sauvegarde Firestore",
-    syncNowBtn = "Synchroniser maintenant",
-    signOutBtn = "Déconnexion",
-    saveBtn = "Enregistrer",
-    cancelBtn = "Annuler",
-    resetBtn = "Réinitialiser",
-    deleteBtn = "Supprimer",
-    doneBtn = "Terminé",
-    addBtn = "Ajouter",
-    editBtn = "Modifier",
-    resetDefaultsBtn = "Réinitialiser les réglages",
-    shortcutsTitle = "Raccourcis rapides",
-    moveLeft = "Déplacer gauche",
-    moveRight = "Déplacer droite",
-    moveToPageTitle = "Déplacer vers la page :",
-    newPageShort = "+Pg",
-    renameLabel = "Renommer",
-    renameCustomLabel = "Renommer (perso)",
-    displayNameLabel = "Nom affiché",
-    moveOnHome = "Déplacer sur l'accueil",
-    removeFromHome = "Retirer de l'accueil",
-    pinToHome = "Épingler sur l'accueil",
-    removeFromDock = "Retirer du dock",
-    addToDock = "Ajouter au dock",
-    unlockBiometric = "Déverrouiller (biométrie)",
-    lockBiometric = "Verrouiller (empreinte / visage)",
-    restoreFromVault = "Restaurer du coffre",
-    hideInVault = "Masquer dans le coffre",
-    appInfo = "Infos de l'app",
-    uninstall = "Désinstaller",
-    editHomeTitle = "Éditer l'écran d'accueil",
-    movingPrefix = "Déplacer",
-    editHintNormal = "Glissez les apps • Touchez × pour retirer",
-    editHintSelected = "Touchez une case pour y placer l'application.",
-    pillSettings = "Réglages",
-    pillWidget = "Widget",
-    pillWallpaper = "Fond",
-    pillPage = "Page",
-    blockClock = "Horloge",
-    blockAiWidget = "Widget IA",
-    blockAndroidWidget = "Widget Android",
-    blockFolders = "Dossiers épinglés",
-    blockAppGrid = "Grille d'apps",
-    showHomeBtn = "Afficher l'accueil",
-    chooseAppForSlotTitle = "Choisir une app pour cette case",
-    searchAppPlaceholder = "Rechercher une app…",
-    folderEmpty = "Dossier vide",
-    activateWeatherLive = "Activer météo en direct",
-    loadingWeather = "Chargement météo…",
-    refreshWeather = "Actualiser météo",
-    statusCharging = "EN CHARGE",
-    statusEco = "ÉCO",
-    statusFluid = "FLUIDE",
-    tabSystemShort = "Système",
-    aiAnalyzing = "Gemini AI analyse vos habitudes…",
-    localSortReady = "Tri local prêt",
-    aiReadyTitle = "Organisation intelligente prête",
-    batteryAndPerf = "Batterie & performances",
-    feedSearchPlaceholder = "Chercher une app ou demander à Gemini…",
-    quickTorch = "Torche",
-    quickTorchOn = "Allumée",
-    quickCamera = "Caméra",
-    quickSearch = "Chercher",
-    quickSettings = "Réglages",
-    focusActivePrefix = "Mode Focus actif",
-    mediaNoneActive = "Aucune lecture active",
-    quickNotesTitle = "Notes rapides & Todo",
-    quickNotePlaceholder = "Écrire une note rapide…",
-    quickNotesEmpty = "Aucune note enregistrée.",
-    screenTimeTitle = "Temps d'écran aujourd'hui",
-    calendarTitle = "Agenda du jour",
-    calendarEnableBtn = "Activer Calendrier",
-    allDay = "Toute la journée",
-    countdownTitle = "Compte à rebours",
-    eventPlaceholder = "Événement…",
-    daysPlaceholder = "Jours",
-    topAppsTitle = "Les plus utilisées",
-    notifDigestTitle = "Résumé notifications",
-    notifDigestClean = "Tout est calme — aucune alerte.",
-    androidWidgetsTitle = "Widgets Android",
-    chooseWidgetTitle = "Choisir un widget",
-    searchWidgetPlaceholder = "Rechercher un widget…",
-    drawerTitle = "Tiroir d'apps",
-    drawerFoldersTab = "Dossiers",
-    noFoldersYet = "Aucun dossier encore",
-    newFolderTitle = "Nouveau dossier",
-    folderNameLabel = "Nom du dossier",
-    filterAppsLabel = "Filtrer les apps",
-    createBtn = "Créer",
-    selectedSuffix = "sélectionnées",
-    focusAll = "Toutes",
-    focusHome = "Maison",
-    focusWork = "Travail",
-    focusEvening = "Soir",
-    focusDrive = "Conduite",
-    removedFromHomeMsg = "Retirée de l'accueil.",
-    pinnedToHomeMsg = "Ajoutée à l'accueil.",
+private val frStrings = buildVitroStrings(base = enStrings) {
+    langCode = "fr"
+    localeTag = "fr-FR"
+    settingsTitle = "Personnaliser VitroOS"
+    swipeHint = "Glisser ↓"
+    tabThemes = "Thèmes"
+    tabIcons = "Icônes"
+    tabGestures = "Gestes"
+    tabSystem = "Système & Cloud"
+    languageTitle = "Langue de l’app"
+    languageSubtitle = "Change instantanément sur Android 7–16+ sans redémarrer"
+    ecoAutoTitle = "Mode Éco auto (Batterie / RAM faible)"
+    ecoAutoSubtitle = "Réduit flou et animations en économie d'énergie"
+    oneHandTitle = "Mode une main"
+    oneHandSubtitle = "Abaisse l'horloge et les icônes pour un accès facile"
+    betaCardTitle = "Bêta & compatibilité"
+    onboardingReplay = "Ouvrir le guide d'accueil"
+    copyDiagnostics = "Copier diagnostic bêta"
+    diagnosticsCopied = "Diagnostic copié !"
+    privacyTitle = "À propos & confidentialité"
+    whatsNewTitle = "Nouveautés v1.9.2 Bêta"
+    welcomeTitle = "Bienvenue sur VitroOS"
+    welcomeSubtitle = "Lanceur Liquid Glass adaptatif conçu pour tous les téléphones Android."
+    stepLangStyle = "Langue et style initial"
+    stepPermissions = "Autorisations optionnelles"
+    stepReady = "Prêt à démarrer"
+    next = "Suivant"
+    back = "Retour"
+    skip = "Passer"
+    getStarted = "Commencer avec VitroOS"
+    defaultLauncherLabel = "Définir comme lanceur par défaut"
+    notifAccessLabel = "Notifications & contrôle média"
+    usageAccessLabel = "Temps d'écran & tri intelligent"
+    activeBadge = "Actif"
+    enableBadge = "Activer"
+    setBadge = "RÉGLER"
+    compatBadgePrefix = "Détecté"
+    presetsTitle = "Préréglages visuels 1-tap"
+    presetMinimalSub = "Aéré, épuré"
+    presetNeonSub = "Haut contraste"
+    presetCrystalSub = "Lumineux, clair"
+    liquidGlassModeTitle = "Mode Liquid Glass"
+    modeAdaptive = "Adaptatif"
+    modeDay = "Jour Lumineux"
+    modeNight = "Nuit Obsidienne"
+    ecoManualTitle = "Mode Éco (batterie faible)"
+    dailyThemesTitle = "Thèmes quotidiens auto"
+    glassOpacityPrefix = "Opacité du verre"
+    blurIntensityPrefix = "Intensité du flou"
+    pickWallpaperBtn = "Choisir un fond d'écran"
+    wallpaperDimPrefix = "Contraste / assombrissement"
+    autoThemeWallpaperTitle = "Jour / Nuit auto selon le fond"
+    dynamicPaletteTitle = "Palette dynamique du fond"
+    wallpaperPlaylistTitle = "Galerie auto de fonds"
+    addMultipleBtn = "Ajouter plusieurs"
+    nextWallpaperBtn = "Suivant"
+    rotationIntervalTitle = "Intervalle auto :"
+    offLabel = "Arrêt"
+    livePreviewTitle = "Aperçu en direct"
+    iconStyleTitle = "Style d’icônes"
+    iconSizePrefix = "Taille des icônes"
+    gridColumnsTitle = "Colonnes (Accueil & Tiroir)"
+    widgetsNotifsTitle = "Widgets & Notifications"
+    showSmartWidgetsTitle = "Widgets intelligents"
+    showBadgesTitle = "Badges de notifications"
+    showHomeLabelsTitle = "Libellés sur l'accueil"
+    showSearchBarTitle = "Barre de recherche"
+    experienceCardTitle = "Expérience VitroOS v1.9.2 Bêta"
+    permissionsSectionTitle = "Autorisations Android"
+    cloudBackupTitle = "Sauvegarde Firestore"
+    syncNowBtn = "Synchroniser maintenant"
+    signOutBtn = "Déconnexion"
+    saveBtn = "Enregistrer"
+    cancelBtn = "Annuler"
+    resetBtn = "Réinitialiser"
+    deleteBtn = "Supprimer"
+    doneBtn = "Terminé"
+    addBtn = "Ajouter"
+    editBtn = "Modifier"
+    resetDefaultsBtn = "Réinitialiser les réglages"
+    shortcutsTitle = "Raccourcis rapides"
+    moveLeft = "Déplacer gauche"
+    moveRight = "Déplacer droite"
+    moveToPageTitle = "Déplacer vers la page :"
+    newPageShort = "+Pg"
+    renameLabel = "Renommer"
+    renameCustomLabel = "Renommer (perso)"
+    displayNameLabel = "Nom affiché"
+    moveOnHome = "Déplacer sur l'accueil"
+    removeFromHome = "Retirer de l'accueil"
+    pinToHome = "Épingler sur l'accueil"
+    removeFromDock = "Retirer du dock"
+    addToDock = "Ajouter au dock"
+    unlockBiometric = "Déverrouiller (biométrie)"
+    lockBiometric = "Verrouiller (empreinte / visage)"
+    restoreFromVault = "Restaurer du coffre"
+    hideInVault = "Masquer dans le coffre"
+    appInfo = "Infos de l'app"
+    uninstall = "Désinstaller"
+    editHomeTitle = "Éditer l'écran d'accueil"
+    movingPrefix = "Déplacer"
+    editHintNormal = "Glissez les apps • Touchez × pour retirer"
+    editHintSelected = "Touchez une case pour y placer l'application."
+    pillSettings = "Réglages"
+    pillWidget = "Widget"
+    pillWallpaper = "Fond"
+    pillPage = "Page"
+    blockClock = "Horloge"
+    blockAiWidget = "Widget IA"
+    blockAndroidWidget = "Widget Android"
+    blockFolders = "Dossiers épinglés"
+    blockAppGrid = "Grille d'apps"
+    showHomeBtn = "Afficher l'accueil"
+    chooseAppForSlotTitle = "Choisir une app pour cette case"
+    searchAppPlaceholder = "Rechercher une app…"
+    folderEmpty = "Dossier vide"
+    activateWeatherLive = "Activer météo en direct"
+    loadingWeather = "Chargement météo…"
+    refreshWeather = "Actualiser météo"
+    statusCharging = "EN CHARGE"
+    statusEco = "ÉCO"
+    statusFluid = "FLUIDE"
+    tabSystemShort = "Système"
+    aiAnalyzing = "Gemini AI analyse vos habitudes…"
+    localSortReady = "Tri local prêt"
+    aiReadyTitle = "Organisation intelligente prête"
+    batteryAndPerf = "Batterie & performances"
+    feedSearchPlaceholder = "Chercher une app ou demander à Gemini…"
+    quickTorch = "Torche"
+    quickTorchOn = "Allumée"
+    quickCamera = "Caméra"
+    quickSearch = "Chercher"
+    quickSettings = "Réglages"
+    focusActivePrefix = "Mode Focus actif"
+    mediaNoneActive = "Aucune lecture active"
+    quickNotesTitle = "Notes rapides & Todo"
+    quickNotePlaceholder = "Écrire une note rapide…"
+    quickNotesEmpty = "Aucune note enregistrée."
+    screenTimeTitle = "Temps d'écran aujourd'hui"
+    calendarTitle = "Agenda du jour"
+    calendarEnableBtn = "Activer Calendrier"
+    allDay = "Toute la journée"
+    countdownTitle = "Compte à rebours"
+    eventPlaceholder = "Événement…"
+    daysPlaceholder = "Jours"
+    topAppsTitle = "Les plus utilisées"
+    notifDigestTitle = "Résumé notifications"
+    notifDigestClean = "Tout est calme — aucune alerte."
+    androidWidgetsTitle = "Widgets Android"
+    chooseWidgetTitle = "Choisir un widget"
+    searchWidgetPlaceholder = "Rechercher un widget…"
+    drawerTitle = "Tiroir d'apps"
+    drawerFoldersTab = "Dossiers"
+    noFoldersYet = "Aucun dossier encore"
+    newFolderTitle = "Nouveau dossier"
+    folderNameLabel = "Nom du dossier"
+    filterAppsLabel = "Filtrer les apps"
+    createBtn = "Créer"
+    selectedSuffix = "sélectionnées"
+    focusAll = "Toutes"
+    focusHome = "Maison"
+    focusWork = "Travail"
+    focusEvening = "Soir"
+    focusDrive = "Conduite"
+    removedFromHomeMsg = "Retirée de l'accueil."
+    pinnedToHomeMsg = "Ajoutée à l'accueil."
     movedToPagePrefix = "Déplacée vers la page"
-)
+}
 
-private val deStrings = enStrings.copy(
-    langCode = "de",
-    localeTag = "de-DE",
-    settingsTitle = "VitroOS anpassen",
-    swipeHint = "Wischen ↓",
-    tabThemes = "Themes",
-    tabIcons = "Icons",
-    tabGestures = "Gesten",
-    tabSystem = "System & Cloud",
-    languageTitle = "App-Sprache",
-    languageSubtitle = "Wechselt sofort unter Android 7–16+ ohne Neustart",
-    ecoAutoTitle = "Auto-Eco-Modus (Akku / wenig RAM)",
-    ecoAutoSubtitle = "Reduziert Unschärfe und Animationen bei Energiesparmodus",
-    oneHandTitle = "Einhandmodus",
-    oneHandSubtitle = "Senkt Uhr und Symbole für leichteres Erreichen",
-    betaCardTitle = "Beta & Gerätekompatibilität",
-    onboardingReplay = "Willkommens-Guide öffnen",
-    copyDiagnostics = "Beta-Diagnose kopieren",
-    diagnosticsCopied = "Diagnose kopiert!",
-    privacyTitle = "Über & Datenschutz",
-    whatsNewTitle = "Neu in v1.9.1 Beta",
-    welcomeTitle = "Willkommen bei VitroOS",
-    welcomeSubtitle = "Adaptiver Liquid-Glass-Launcher für viele Android-Smartphones.",
-    stepLangStyle = "Sprache & Startstil",
-    stepPermissions = "Optionale Berechtigungen",
-    stepReady = "Startklar",
-    next = "Weiter",
-    back = "Zurück",
-    skip = "Überspringen",
-    getStarted = "VitroOS starten",
-    defaultLauncherLabel = "Als Standard-Launcher festlegen",
-    notifAccessLabel = "Live-Benachrichtigungen & Medien",
-    usageAccessLabel = "Bildschirmzeit & Smart-Sortierung",
-    activeBadge = "Aktiv",
-    enableBadge = "Aktivieren",
-    setBadge = "SETZEN",
-    compatBadgePrefix = "Erkannt",
-    presetsTitle = "1-Tap-Designvorlagen",
-    presetMinimalSub = "Luftig, klar",
-    presetNeonSub = "Hoher Kontrast",
-    presetCrystalSub = "Hell, scharf",
-    liquidGlassModeTitle = "Liquid-Glass-Modus",
-    modeAdaptive = "Adaptiv",
-    modeDay = "Heller Tag",
-    modeNight = "Obsidian Nacht",
-    ecoManualTitle = "Eco-Modus (wenig Akku)",
-    dailyThemesTitle = "Automatische Tagesthemen",
-    glassOpacityPrefix = "Glas-Deckkraft",
-    blurIntensityPrefix = "Unschärfe",
-    pickWallpaperBtn = "Hintergrund wählen",
-    wallpaperDimPrefix = "Hintergrund abdunkeln",
-    autoThemeWallpaperTitle = "Auto Tag / Nacht vom Hintergrund",
-    dynamicPaletteTitle = "Dynamische Farbpalette",
-    wallpaperPlaylistTitle = "Automatische Wallpaper-Galerie",
-    addMultipleBtn = "Mehrere wählen",
-    nextWallpaperBtn = "Nächstes",
-    rotationIntervalTitle = "Wechselintervall:",
-    offLabel = "Aus",
-    livePreviewTitle = "Live-Vorschau",
-    iconStyleTitle = "Symbolstil",
-    iconSizePrefix = "Symbolgröße",
-    gridColumnsTitle = "Spalten (Start & Drawer)",
-    widgetsNotifsTitle = "Widgets & Benachrichtigungen",
-    showSmartWidgetsTitle = "Smarte Widgets auf Start",
-    showBadgesTitle = "Benachrichtigungs-Badges",
-    showHomeLabelsTitle = "App-Namen auf Start",
-    showSearchBarTitle = "Suchleiste auf Start",
-    permissionsSectionTitle = "Android-Berechtigungen",
-    cloudBackupTitle = "Firestore Cloud-Backup",
-    syncNowBtn = "Jetzt synchronisieren",
-    signOutBtn = "Abmelden",
-    saveBtn = "Speichern",
-    cancelBtn = "Abbrechen",
-    resetBtn = "Zurücksetzen",
-    deleteBtn = "Löschen",
-    doneBtn = "Fertig",
-    addBtn = "Hinzufügen",
-    editBtn = "Bearbeiten",
-    resetDefaultsBtn = "Auf Standard zurücksetzen",
-    shortcutsTitle = "Schnellaktionen",
-    moveLeft = "Nach links",
-    moveRight = "Nach rechts",
-    moveToPageTitle = "Auf Startseite verschieben:",
-    newPageShort = "+S.",
-    renameLabel = "Umbenennen",
-    renameCustomLabel = "Umbenennen (eigen)",
-    displayNameLabel = "Anzeigename",
-    moveOnHome = "Auf Startseite bewegen",
-    removeFromHome = "Vom Startbildschirm entfernen",
-    pinToHome = "Auf Startbildschirm anheften",
-    removeFromDock = "Aus Dock entfernen",
-    addToDock = "Ins Dock legen",
-    unlockBiometric = "Biometrisch entsperren",
-    lockBiometric = "Mit Fingerabdruck sperren",
-    restoreFromVault = "Aus Tresor wiederherstellen",
-    hideInVault = "Im Tresor verbergen",
-    appInfo = "App-Info",
-    uninstall = "Deinstallieren",
-    editHomeTitle = "Startbildschirm bearbeiten",
-    movingPrefix = "Bewege",
-    editHintNormal = "Apps ziehen • × tippen zum Entfernen",
-    editHintSelected = "Tippe auf ein Feld, um die App dorthin zu bewegen.",
-    pillSettings = "Optionen",
-    pillWidget = "Widget",
-    pillWallpaper = "Bild",
-    pillPage = "Seite",
-    blockClock = "Uhr",
-    blockAiWidget = "KI-Widget",
-    blockAndroidWidget = "Android-Widget",
-    blockFolders = "Ordner",
-    blockAppGrid = "App-Raster",
-    showHomeBtn = "Startseite zeigen",
-    chooseAppForSlotTitle = "App für dieses Feld wählen",
-    searchAppPlaceholder = "App suchen…",
-    folderEmpty = "Leerer Ordner",
-    activateWeatherLive = "Live-Wetter aktivieren",
-    loadingWeather = "Wetter lädt…",
-    refreshWeather = "Wetter aktualisieren",
-    statusCharging = "LÄDT",
-    statusEco = "ECO",
-    statusFluid = "FLÜSSIG",
-    tabSystemShort = "System",
-    aiAnalyzing = "Gemini AI analysiert Nutzung…",
-    localSortReady = "Lokale Sortierung bereit",
-    aiReadyTitle = "Smarte Ordnung bereit",
-    batteryAndPerf = "Akku & Leistung",
-    feedSearchPlaceholder = "Apps suchen oder Gemini fragen…",
-    quickTorch = "Lampe",
-    quickTorchOn = "An",
-    quickCamera = "Kamera",
-    quickSearch = "Suche",
-    quickSettings = "Optionen",
-    focusActivePrefix = "Aktiver Fokusmodus",
-    mediaNoneActive = "Keine Wiedergabe aktiv",
-    quickNotesTitle = "Schnellnotizen & Todo",
-    quickNotePlaceholder = "Notiz schreiben…",
-    quickNotesEmpty = "Noch keine Notizen.",
-    screenTimeTitle = "Bildschirmzeit heute",
-    calendarTitle = "Heutiger Kalender",
-    calendarEnableBtn = "Kalender aktivieren",
-    allDay = "Ganztägig",
-    countdownTitle = "Countdown",
-    eventPlaceholder = "Ereignis…",
-    daysPlaceholder = "Tage",
-    topAppsTitle = "Meistgenutzt",
-    notifDigestTitle = "Benachrichtigungen",
-    notifDigestClean = "Alles ruhig — keine Alarme.",
-    androidWidgetsTitle = "Android-Widgets",
-    chooseWidgetTitle = "Widget wählen",
-    searchWidgetPlaceholder = "Widget suchen…",
-    drawerTitle = "App-Übersicht",
-    drawerFoldersTab = "Ordner",
-    noFoldersYet = "Noch keine Ordner",
-    newFolderTitle = "Neuer Ordner",
-    folderNameLabel = "Ordnername",
-    filterAppsLabel = "Apps filtern",
-    createBtn = "Erstellen",
-    selectedSuffix = "gewählt",
-    focusAll = "Alle",
-    focusHome = "Zuhause",
-    focusWork = "Arbeit",
-    focusEvening = "Abend",
-    focusDrive = "Fahrt",
-    removedFromHomeMsg = "Vom Startbildschirm entfernt.",
-    pinnedToHomeMsg = "Zum Startbildschirm hinzugefügt.",
+private val deStrings = buildVitroStrings(base = enStrings) {
+    langCode = "de"
+    localeTag = "de-DE"
+    settingsTitle = "VitroOS anpassen"
+    swipeHint = "Wischen ↓"
+    tabThemes = "Themes"
+    tabIcons = "Icons"
+    tabGestures = "Gesten"
+    tabSystem = "System & Cloud"
+    languageTitle = "App-Sprache"
+    languageSubtitle = "Wechselt sofort unter Android 7–16+ ohne Neustart"
+    ecoAutoTitle = "Auto-Eco-Modus (Akku / wenig RAM)"
+    ecoAutoSubtitle = "Reduziert Unschärfe und Animationen bei Energiesparmodus"
+    oneHandTitle = "Einhandmodus"
+    oneHandSubtitle = "Senkt Uhr und Symbole für leichteres Erreichen"
+    betaCardTitle = "Beta & Gerätekompatibilität"
+    onboardingReplay = "Willkommens-Guide öffnen"
+    copyDiagnostics = "Beta-Diagnose kopieren"
+    diagnosticsCopied = "Diagnose kopiert!"
+    privacyTitle = "Über & Datenschutz"
+    whatsNewTitle = "Neu in v1.9.2 Beta"
+    welcomeTitle = "Willkommen bei VitroOS"
+    welcomeSubtitle = "Adaptiver Liquid-Glass-Launcher für viele Android-Smartphones."
+    stepLangStyle = "Sprache & Startstil"
+    stepPermissions = "Optionale Berechtigungen"
+    stepReady = "Startklar"
+    next = "Weiter"
+    back = "Zurück"
+    skip = "Überspringen"
+    getStarted = "VitroOS starten"
+    defaultLauncherLabel = "Als Standard-Launcher festlegen"
+    notifAccessLabel = "Live-Benachrichtigungen & Medien"
+    usageAccessLabel = "Bildschirmzeit & Smart-Sortierung"
+    activeBadge = "Aktiv"
+    enableBadge = "Aktivieren"
+    setBadge = "SETZEN"
+    compatBadgePrefix = "Erkannt"
+    presetsTitle = "1-Tap-Designvorlagen"
+    presetMinimalSub = "Luftig, klar"
+    presetNeonSub = "Hoher Kontrast"
+    presetCrystalSub = "Hell, scharf"
+    liquidGlassModeTitle = "Liquid-Glass-Modus"
+    modeAdaptive = "Adaptiv"
+    modeDay = "Heller Tag"
+    modeNight = "Obsidian Nacht"
+    ecoManualTitle = "Eco-Modus (wenig Akku)"
+    dailyThemesTitle = "Automatische Tagesthemen"
+    glassOpacityPrefix = "Glas-Deckkraft"
+    blurIntensityPrefix = "Unschärfe"
+    pickWallpaperBtn = "Hintergrund wählen"
+    wallpaperDimPrefix = "Hintergrund abdunkeln"
+    autoThemeWallpaperTitle = "Auto Tag / Nacht vom Hintergrund"
+    dynamicPaletteTitle = "Dynamische Farbpalette"
+    wallpaperPlaylistTitle = "Automatische Wallpaper-Galerie"
+    addMultipleBtn = "Mehrere wählen"
+    nextWallpaperBtn = "Nächstes"
+    rotationIntervalTitle = "Wechselintervall:"
+    offLabel = "Aus"
+    livePreviewTitle = "Live-Vorschau"
+    iconStyleTitle = "Symbolstil"
+    iconSizePrefix = "Symbolgröße"
+    gridColumnsTitle = "Spalten (Start & Drawer)"
+    widgetsNotifsTitle = "Widgets & Benachrichtigungen"
+    showSmartWidgetsTitle = "Smarte Widgets auf Start"
+    showBadgesTitle = "Benachrichtigungs-Badges"
+    showHomeLabelsTitle = "App-Namen auf Start"
+    showSearchBarTitle = "Suchleiste auf Start"
+    experienceCardTitle = "VitroOS v1.9.2 Beta Erlebnis"
+    permissionsSectionTitle = "Android-Berechtigungen"
+    cloudBackupTitle = "Firestore Cloud-Backup"
+    syncNowBtn = "Jetzt synchronisieren"
+    signOutBtn = "Abmelden"
+    saveBtn = "Speichern"
+    cancelBtn = "Abbrechen"
+    resetBtn = "Zurücksetzen"
+    deleteBtn = "Löschen"
+    doneBtn = "Fertig"
+    addBtn = "Hinzufügen"
+    editBtn = "Bearbeiten"
+    resetDefaultsBtn = "Auf Standard zurücksetzen"
+    shortcutsTitle = "Schnellaktionen"
+    moveLeft = "Nach links"
+    moveRight = "Nach rechts"
+    moveToPageTitle = "Auf Startseite verschieben:"
+    newPageShort = "+S."
+    renameLabel = "Umbenennen"
+    renameCustomLabel = "Umbenennen (eigen)"
+    displayNameLabel = "Anzeigename"
+    moveOnHome = "Auf Startseite bewegen"
+    removeFromHome = "Vom Startbildschirm entfernen"
+    pinToHome = "Auf Startbildschirm anheften"
+    removeFromDock = "Aus Dock entfernen"
+    addToDock = "Ins Dock legen"
+    unlockBiometric = "Biometrisch entsperren"
+    lockBiometric = "Mit Fingerabdruck sperren"
+    restoreFromVault = "Aus Tresor wiederherstellen"
+    hideInVault = "Im Tresor verbergen"
+    appInfo = "App-Info"
+    uninstall = "Deinstallieren"
+    editHomeTitle = "Startbildschirm bearbeiten"
+    movingPrefix = "Bewege"
+    editHintNormal = "Apps ziehen • × tippen zum Entfernen"
+    editHintSelected = "Tippe auf ein Feld, um die App dorthin zu bewegen."
+    pillSettings = "Optionen"
+    pillWidget = "Widget"
+    pillWallpaper = "Bild"
+    pillPage = "Seite"
+    blockClock = "Uhr"
+    blockAiWidget = "KI-Widget"
+    blockAndroidWidget = "Android-Widget"
+    blockFolders = "Ordner"
+    blockAppGrid = "App-Raster"
+    showHomeBtn = "Startseite zeigen"
+    chooseAppForSlotTitle = "App für dieses Feld wählen"
+    searchAppPlaceholder = "App suchen…"
+    folderEmpty = "Leerer Ordner"
+    activateWeatherLive = "Live-Wetter aktivieren"
+    loadingWeather = "Wetter lädt…"
+    refreshWeather = "Wetter aktualisieren"
+    statusCharging = "LÄDT"
+    statusEco = "ECO"
+    statusFluid = "FLÜSSIG"
+    tabSystemShort = "System"
+    aiAnalyzing = "Gemini AI analysiert Nutzung…"
+    localSortReady = "Lokale Sortierung bereit"
+    aiReadyTitle = "Smarte Ordnung bereit"
+    batteryAndPerf = "Akku & Leistung"
+    feedSearchPlaceholder = "Apps suchen oder Gemini fragen…"
+    quickTorch = "Lampe"
+    quickTorchOn = "An"
+    quickCamera = "Kamera"
+    quickSearch = "Suche"
+    quickSettings = "Optionen"
+    focusActivePrefix = "Aktiver Fokusmodus"
+    mediaNoneActive = "Keine Wiedergabe aktiv"
+    quickNotesTitle = "Schnellnotizen & Todo"
+    quickNotePlaceholder = "Notiz schreiben…"
+    quickNotesEmpty = "Noch keine Notizen."
+    screenTimeTitle = "Bildschirmzeit heute"
+    calendarTitle = "Heutiger Kalender"
+    calendarEnableBtn = "Kalender aktivieren"
+    allDay = "Ganztägig"
+    countdownTitle = "Countdown"
+    eventPlaceholder = "Ereignis…"
+    daysPlaceholder = "Tage"
+    topAppsTitle = "Meistgenutzt"
+    notifDigestTitle = "Benachrichtigungen"
+    notifDigestClean = "Alles ruhig — keine Alarme."
+    androidWidgetsTitle = "Android-Widgets"
+    chooseWidgetTitle = "Widget wählen"
+    searchWidgetPlaceholder = "Widget suchen…"
+    drawerTitle = "App-Übersicht"
+    drawerFoldersTab = "Ordner"
+    noFoldersYet = "Noch keine Ordner"
+    newFolderTitle = "Neuer Ordner"
+    folderNameLabel = "Ordnername"
+    filterAppsLabel = "Apps filtern"
+    createBtn = "Erstellen"
+    selectedSuffix = "gewählt"
+    focusAll = "Alle"
+    focusHome = "Zuhause"
+    focusWork = "Arbeit"
+    focusEvening = "Abend"
+    focusDrive = "Fahrt"
+    removedFromHomeMsg = "Vom Startbildschirm entfernt."
+    pinnedToHomeMsg = "Zum Startbildschirm hinzugefügt."
     movedToPagePrefix = "Verschoben auf Seite"
-)
+}
 
-private val itStrings = enStrings.copy(
-    langCode = "it",
-    localeTag = "it-IT",
-    settingsTitle = "Personalizza VitroOS",
-    swipeHint = "Scorri ↓",
-    tabThemes = "Temi",
-    tabIcons = "Icone",
-    tabGestures = "Gesti",
-    tabSystem = "Sistema e Cloud",
-    languageTitle = "Lingua app",
-    languageSubtitle = "Cambia subito su Android 7–16+ senza riavviare",
-    ecoAutoTitle = "Modalità Eco auto (Batteria / RAM bassa)",
-    ecoAutoSubtitle = "Riduce sfocatura e animazioni in risparmio energetico",
-    oneHandTitle = "Modalità una mano",
-    oneHandSubtitle = "Abbassa orologio e icone per un uso comodo",
-    betaCardTitle = "Beta e compatibilità",
-    onboardingReplay = "Apri guida di benvenuto",
-    copyDiagnostics = "Copia diagnostica beta",
-    diagnosticsCopied = "Diagnostica copiata!",
-    privacyTitle = "Info e privacy",
-    whatsNewTitle = "Novità in v1.9.1 Beta",
-    welcomeTitle = "Benvenuto in VitroOS",
-    welcomeSubtitle = "Launcher Liquid Glass adattivo per tutti gli smartphone Android.",
-    stepLangStyle = "Lingua e stile iniziale",
-    stepPermissions = "Permessi facoltativi",
-    stepReady = "Pronto all'uso",
-    next = "Avanti",
-    back = "Indietro",
-    skip = "Salta",
-    getStarted = "Inizia con VitroOS",
-    defaultLauncherLabel = "Imposta come launcher predefinito",
-    notifAccessLabel = "Notifiche live e media",
-    usageAccessLabel = "Tempo schermo e ordine smart",
-    activeBadge = "Attivo",
-    enableBadge = "Attiva",
-    setBadge = "IMPOSTA",
-    compatBadgePrefix = "Rilevato",
-    presetsTitle = "Preset visivi 1-tap",
-    presetMinimalSub = "Arioso, pulito",
-    presetNeonSub = "Alto contrasto",
-    presetCrystalSub = "Luminoso, chiaro",
-    liquidGlassModeTitle = "Modalità Liquid Glass",
-    modeAdaptive = "Adattivo",
-    modeDay = "Giorno Luminoso",
-    modeNight = "Notte Ossidiana",
-    ecoManualTitle = "Modalità Eco (batteria bassa)",
-    dailyThemesTitle = "Temi giornalieri automatici",
-    glassOpacityPrefix = "Opacità vetro",
-    blurIntensityPrefix = "Intensità sfocatura",
-    pickWallpaperBtn = "Scegli sfondo dalla galleria",
-    wallpaperDimPrefix = "Contrasto / oscuramento",
-    autoThemeWallpaperTitle = "Giorno / Notte auto dallo sfondo",
-    dynamicPaletteTitle = "Palette dinamica dallo sfondo",
-    wallpaperPlaylistTitle = "Galleria sfondi automatica",
-    addMultipleBtn = "Aggiungi più foto",
-    nextWallpaperBtn = "Successivo",
-    rotationIntervalTitle = "Intervallo cambio auto:",
-    offLabel = "Disattivo",
-    livePreviewTitle = "Anteprima live",
-    iconStyleTitle = "Stile icone",
-    iconSizePrefix = "Dimensione icone",
-    gridColumnsTitle = "Colonne (Home e Drawer)",
-    widgetsNotifsTitle = "Widget e notifiche",
-    showSmartWidgetsTitle = "Widget smart su Home",
-    showBadgesTitle = "Badge notifiche su icone",
-    showHomeLabelsTitle = "Etichette app su Home",
-    showSearchBarTitle = "Barra ricerca su Home",
-    permissionsSectionTitle = "Permessi di sistema Android",
-    cloudBackupTitle = "Backup Cloud Firestore",
-    syncNowBtn = "Sincronizza ora",
-    signOutBtn = "Esci",
-    saveBtn = "Salva",
-    cancelBtn = "Annulla",
-    resetBtn = "Reimposta",
-    deleteBtn = "Elimina",
-    doneBtn = "Fatto",
-    addBtn = "Aggiungi",
-    editBtn = "Modifica",
-    resetDefaultsBtn = "Ripristina predefiniti",
-    shortcutsTitle = "Scorciatoie rapide",
-    moveLeft = "Sposta a sinistra",
-    moveRight = "Sposta a destra",
-    moveToPageTitle = "Sposta alla pagina Home:",
-    newPageShort = "+Pag",
-    renameLabel = "Rinomina",
-    renameCustomLabel = "Rinomina (personalizzato)",
-    displayNameLabel = "Nome visualizzato",
-    moveOnHome = "Sposta su schermata Home",
-    removeFromHome = "Rimuovi da Home",
-    pinToHome = "Fissa su Home",
-    removeFromDock = "Rimuovi dal dock",
-    addToDock = "Aggiungi al dock",
-    unlockBiometric = "Sblocca con biometria",
-    lockBiometric = "Blocca con impronta / volto",
-    restoreFromVault = "Ripristina dal Caveau",
-    hideInVault = "Nascondi nel Caveau",
-    appInfo = "Info app",
-    uninstall = "Disinstalla",
-    editHomeTitle = "Modifica schermata Home",
-    movingPrefix = "Sposta",
-    editHintNormal = "Trascina le app • Tocca × per rimuovere",
-    editHintSelected = "Tocca una casella per spostare l'app lì.",
-    pillSettings = "Impost.",
-    pillWidget = "Widget",
-    pillWallpaper = "Sfondo",
-    pillPage = "Pagina",
-    blockClock = "Orologio",
-    blockAiWidget = "Widget IA",
-    blockAndroidWidget = "Widget Android",
-    blockFolders = "Cartelle fissate",
-    blockAppGrid = "Griglia app",
-    showHomeBtn = "Mostra Home",
-    chooseAppForSlotTitle = "Scegli un'app per questa casella",
-    searchAppPlaceholder = "Cerca app…",
-    folderEmpty = "Cartella vuota",
-    activateWeatherLive = "Attiva meteo live",
-    loadingWeather = "Caricamento meteo…",
-    refreshWeather = "Aggiorna meteo",
-    statusCharging = "IN CARICA",
-    statusEco = "ECO",
-    statusFluid = "FLUIDO",
-    tabSystemShort = "Sistema",
-    aiAnalyzing = "Gemini AI sta analizzando…",
-    localSortReady = "Ordine locale pronto",
-    aiReadyTitle = "Organizzazione pronta",
-    batteryAndPerf = "Batteria e prestazioni",
-    feedSearchPlaceholder = "Cerca app o chiedi a Gemini AI…",
-    quickTorch = "Torcia",
-    quickTorchOn = "Accesa",
-    quickCamera = "Fotocamera",
-    quickSearch = "Cerca",
-    quickSettings = "Impost.",
-    focusActivePrefix = "Modalità Focus attiva",
-    mediaNoneActive = "Nessuna riproduzione attiva",
-    quickNotesTitle = "Note rapide e Todo",
-    quickNotePlaceholder = "Scrivi una nota rapida…",
-    quickNotesEmpty = "Nessuna nota salvata.",
-    screenTimeTitle = "Tempo schermo oggi",
-    calendarTitle = "Calendario di oggi",
-    calendarEnableBtn = "Attiva Calendario",
-    allDay = "Tutto il giorno",
-    countdownTitle = "Conto alla rovescia",
-    eventPlaceholder = "Evento…",
-    daysPlaceholder = "Giorni",
-    topAppsTitle = "Più usate ora",
-    notifDigestTitle = "Riepilogo notifiche",
-    notifDigestClean = "Tutto tranquillo — nessun avviso.",
-    androidWidgetsTitle = "Widget Android",
-    chooseWidgetTitle = "Scegli un widget",
-    searchWidgetPlaceholder = "Cerca widget…",
-    drawerTitle = "Cassetto app",
-    drawerFoldersTab = "Cartelle",
-    noFoldersYet = "Nessuna cartella ancora",
-    newFolderTitle = "Nuova cartella",
-    folderNameLabel = "Nome cartella",
-    filterAppsLabel = "Filtra app",
-    createBtn = "Crea",
-    selectedSuffix = "selezionate",
-    focusAll = "Tutte",
-    focusHome = "Casa",
-    focusWork = "Lavoro",
-    focusEvening = "Sera",
-    focusDrive = "Guida",
-    removedFromHomeMsg = "Rimossa da Home.",
-    pinnedToHomeMsg = "Aggiunta a Home.",
+private val itStrings = buildVitroStrings(base = enStrings) {
+    langCode = "it"
+    localeTag = "it-IT"
+    settingsTitle = "Personalizza VitroOS"
+    swipeHint = "Scorri ↓"
+    tabThemes = "Temi"
+    tabIcons = "Icone"
+    tabGestures = "Gesti"
+    tabSystem = "Sistema e Cloud"
+    languageTitle = "Lingua app"
+    languageSubtitle = "Cambia subito su Android 7–16+ senza riavviare"
+    ecoAutoTitle = "Modalità Eco auto (Batteria / RAM bassa)"
+    ecoAutoSubtitle = "Riduce sfocatura e animazioni in risparmio energetico"
+    oneHandTitle = "Modalità una mano"
+    oneHandSubtitle = "Abbassa orologio e icone per un uso comodo"
+    betaCardTitle = "Beta e compatibilità"
+    onboardingReplay = "Apri guida di benvenuto"
+    copyDiagnostics = "Copia diagnostica beta"
+    diagnosticsCopied = "Diagnostica copiata!"
+    privacyTitle = "Info e privacy"
+    whatsNewTitle = "Novità in v1.9.2 Beta"
+    welcomeTitle = "Benvenuto in VitroOS"
+    welcomeSubtitle = "Launcher Liquid Glass adattivo per tutti gli smartphone Android."
+    stepLangStyle = "Lingua e stile iniziale"
+    stepPermissions = "Permessi facoltativi"
+    stepReady = "Pronto all'uso"
+    next = "Avanti"
+    back = "Indietro"
+    skip = "Salta"
+    getStarted = "Inizia con VitroOS"
+    defaultLauncherLabel = "Imposta come launcher predefinito"
+    notifAccessLabel = "Notifiche live e media"
+    usageAccessLabel = "Tempo schermo e ordine smart"
+    activeBadge = "Attivo"
+    enableBadge = "Attiva"
+    setBadge = "IMPOSTA"
+    compatBadgePrefix = "Rilevato"
+    presetsTitle = "Preset visivi 1-tap"
+    presetMinimalSub = "Arioso, pulito"
+    presetNeonSub = "Alto contrasto"
+    presetCrystalSub = "Luminoso, chiaro"
+    liquidGlassModeTitle = "Modalità Liquid Glass"
+    modeAdaptive = "Adattivo"
+    modeDay = "Giorno Luminoso"
+    modeNight = "Notte Ossidiana"
+    ecoManualTitle = "Modalità Eco (batteria bassa)"
+    dailyThemesTitle = "Temi giornalieri automatici"
+    glassOpacityPrefix = "Opacità vetro"
+    blurIntensityPrefix = "Intensità sfocatura"
+    pickWallpaperBtn = "Scegli sfondo dalla galleria"
+    wallpaperDimPrefix = "Contrasto / oscuramento"
+    autoThemeWallpaperTitle = "Giorno / Notte auto dallo sfondo"
+    dynamicPaletteTitle = "Palette dinamica dallo sfondo"
+    wallpaperPlaylistTitle = "Galleria sfondi automatica"
+    addMultipleBtn = "Aggiungi più foto"
+    nextWallpaperBtn = "Successivo"
+    rotationIntervalTitle = "Intervallo cambio auto:"
+    offLabel = "Disattivo"
+    livePreviewTitle = "Anteprima live"
+    iconStyleTitle = "Stile icone"
+    iconSizePrefix = "Dimensione icone"
+    gridColumnsTitle = "Colonne (Home e Drawer)"
+    widgetsNotifsTitle = "Widget e notifiche"
+    showSmartWidgetsTitle = "Widget smart su Home"
+    showBadgesTitle = "Badge notifiche su icone"
+    showHomeLabelsTitle = "Etichette app su Home"
+    showSearchBarTitle = "Barra ricerca su Home"
+    experienceCardTitle = "Esperienza VitroOS v1.9.2 Beta"
+    permissionsSectionTitle = "Permessi di sistema Android"
+    cloudBackupTitle = "Backup Cloud Firestore"
+    syncNowBtn = "Sincronizza ora"
+    signOutBtn = "Esci"
+    saveBtn = "Salva"
+    cancelBtn = "Annulla"
+    resetBtn = "Reimposta"
+    deleteBtn = "Elimina"
+    doneBtn = "Fatto"
+    addBtn = "Aggiungi"
+    editBtn = "Modifica"
+    resetDefaultsBtn = "Ripristina predefiniti"
+    shortcutsTitle = "Scorciatoie rapide"
+    moveLeft = "Sposta a sinistra"
+    moveRight = "Sposta a destra"
+    moveToPageTitle = "Sposta alla pagina Home:"
+    newPageShort = "+Pag"
+    renameLabel = "Rinomina"
+    renameCustomLabel = "Rinomina (personalizzato)"
+    displayNameLabel = "Nome visualizzato"
+    moveOnHome = "Sposta su schermata Home"
+    removeFromHome = "Rimuovi da Home"
+    pinToHome = "Fissa su Home"
+    removeFromDock = "Rimuovi dal dock"
+    addToDock = "Aggiungi al dock"
+    unlockBiometric = "Sblocca con biometria"
+    lockBiometric = "Blocca con impronta / volto"
+    restoreFromVault = "Ripristina dal Caveau"
+    hideInVault = "Nascondi nel Caveau"
+    appInfo = "Info app"
+    uninstall = "Disinstalla"
+    editHomeTitle = "Modifica schermata Home"
+    movingPrefix = "Sposta"
+    editHintNormal = "Trascina le app • Tocca × per rimuovere"
+    editHintSelected = "Tocca una casella per spostare l'app lì."
+    pillSettings = "Impost."
+    pillWidget = "Widget"
+    pillWallpaper = "Sfondo"
+    pillPage = "Pagina"
+    blockClock = "Orologio"
+    blockAiWidget = "Widget IA"
+    blockAndroidWidget = "Widget Android"
+    blockFolders = "Cartelle fissate"
+    blockAppGrid = "Griglia app"
+    showHomeBtn = "Mostra Home"
+    chooseAppForSlotTitle = "Scegli un'app per questa casella"
+    searchAppPlaceholder = "Cerca app…"
+    folderEmpty = "Cartella vuota"
+    activateWeatherLive = "Attiva meteo live"
+    loadingWeather = "Caricamento meteo…"
+    refreshWeather = "Aggiorna meteo"
+    statusCharging = "IN CARICA"
+    statusEco = "ECO"
+    statusFluid = "FLUIDO"
+    tabSystemShort = "Sistema"
+    aiAnalyzing = "Gemini AI sta analizzando…"
+    localSortReady = "Ordine locale pronto"
+    aiReadyTitle = "Organizzazione pronta"
+    batteryAndPerf = "Batteria e prestazioni"
+    feedSearchPlaceholder = "Cerca app o chiedi a Gemini AI…"
+    quickTorch = "Torcia"
+    quickTorchOn = "Accesa"
+    quickCamera = "Fotocamera"
+    quickSearch = "Cerca"
+    quickSettings = "Impost."
+    focusActivePrefix = "Modalità Focus attiva"
+    mediaNoneActive = "Nessuna riproduzione attiva"
+    quickNotesTitle = "Note rapide e Todo"
+    quickNotePlaceholder = "Scrivi una nota rapida…"
+    quickNotesEmpty = "Nessuna nota salvata."
+    screenTimeTitle = "Tempo schermo oggi"
+    calendarTitle = "Calendario di oggi"
+    calendarEnableBtn = "Attiva Calendario"
+    allDay = "Tutto il giorno"
+    countdownTitle = "Conto alla rovescia"
+    eventPlaceholder = "Evento…"
+    daysPlaceholder = "Giorni"
+    topAppsTitle = "Più usate ora"
+    notifDigestTitle = "Riepilogo notifiche"
+    notifDigestClean = "Tutto tranquillo — nessun avviso."
+    androidWidgetsTitle = "Widget Android"
+    chooseWidgetTitle = "Scegli un widget"
+    searchWidgetPlaceholder = "Cerca widget…"
+    drawerTitle = "Cassetto app"
+    drawerFoldersTab = "Cartelle"
+    noFoldersYet = "Nessuna cartella ancora"
+    newFolderTitle = "Nuova cartella"
+    folderNameLabel = "Nome cartella"
+    filterAppsLabel = "Filtra app"
+    createBtn = "Crea"
+    selectedSuffix = "selezionate"
+    focusAll = "Tutte"
+    focusHome = "Casa"
+    focusWork = "Lavoro"
+    focusEvening = "Sera"
+    focusDrive = "Guida"
+    removedFromHomeMsg = "Rimossa da Home."
+    pinnedToHomeMsg = "Aggiunta a Home."
     movedToPagePrefix = "Spostata alla pagina"
-)
+}
 
 val LocalVitroStrings = staticCompositionLocalOf { resolveVitroStrings("RO") }
