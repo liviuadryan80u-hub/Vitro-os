@@ -106,7 +106,13 @@ private fun QuickActionTile(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (active) glass.accent.copy(alpha = 0.28f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            .background(
+                when {
+                    active -> glass.accent.copy(alpha = 0.28f)
+                    !glass.isDarkGlass -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.28f)
+                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                }
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag(tag),
@@ -114,7 +120,12 @@ private fun QuickActionTile(
     ) {
         Icon(icon, contentDescription = label, tint = if (active) glass.accent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
     }
 }
 

@@ -158,7 +158,7 @@ fun GlassFeedPage(
                 Text(
                     text = "Caută aplicații sau întreabă Gemini AI…",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -181,13 +181,13 @@ fun GlassFeedPage(
         )
 
         // Focus Profile selector
-        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.04f) {
+        GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.06f) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Mod Focus activ: ${activeProfile.labelRo}", style = MaterialTheme.typography.titleMedium)
                 Text(
                     activeProfile.descriptionRo,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
                 )
                 Row(
                     modifier = Modifier
@@ -202,8 +202,11 @@ fun GlassFeedPage(
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
                                 .background(
-                                    if (selected) glass.accent.copy(alpha = 0.28f)
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                    when {
+                                        selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.30f else 0.24f)
+                                        !glass.isDarkGlass -> Color.White.copy(alpha = 0.36f)
+                                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                                    }
                                 )
                                 .clickable { onSelectProfile(profile) }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)

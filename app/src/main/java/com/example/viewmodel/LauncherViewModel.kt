@@ -264,6 +264,12 @@ class LauncherViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                checkWallpaperRotationIfDue()
+            }
+        }
     }
 
     private fun registerTelemetryReceiver() {
@@ -293,6 +299,7 @@ class LauncherViewModel(
             if (_deviceStatus.value.hasNotificationAccess) {
                 NotificationHub.requestRefresh(appContext)
             }
+            checkWallpaperRotationIfDue()
             refreshWeather(force = false)
         }
     }
@@ -516,21 +523,225 @@ class LauncherViewModel(
         }
     }
 
+    private suspend fun applyLocalWallpaper(localUri: String, showBanner: Boolean) {
+        val analysis = DynamicPaletteExtractor.analyzeLocalWallpaper(localUri)
+        val hex = DynamicPaletteExtractor.extractAccentForLocalUri(appContext, localUri)
+        val current = effectiveSettings()
+        val autoMode = extrasState.value.autoThemeFromWallpaper
+        val nextThemeMode = if (autoMode) {
+            if (analysis.isDark) ThemeMode.NIGHT.name else ThemeMode.DAY.name
+        } else {
+            current.themeMode
+        }
+        updateSettings(
+            current.copy(
+                customWallpaperUri = localUri,
+                themeMode = nextThemeMode
+            )
+        )
+        extrasStore.setDynamicPalette(extrasState.value.useDynamicWallpaperPalette, hex)
+        extrasStore.setCustomWallpaperIsDark(analysis.isDark)
+        extrasStore.setWallpaperDimAlpha(analysis.recommendedDimAlpha)
+        extrasStore.setWallpaperLastChangedMs(System.currentTimeMillis())
+        if (showBanner) {
+            val modeLabel = if (autoMode) {
+                if (analysis.isDark) "Mod Noapte" else "Mod Zi"
+            } else {
+                if (analysis.isDark) "fundal închis" else "fundal luminos"
+            }
+            _statusBanner.value = "Fundal aplicat • $modeLabel ($hex)."
+        }
+    }
+
     fun pickAndApplyWallpaper(sourceUri: android.net.Uri) {
         viewModelScope.launch {
             val result = DynamicPaletteExtractor.copyWallpaperAndExtractHex(appContext, sourceUri)
             if (result != null) {
-                val (localUri, hex) = result
-                val analysis = DynamicPaletteExtractor.analyzeLocalWallpaper(localUri)
-                val current = effectiveSettings()
-                updateSettings(current.copy(customWallpaperUri = localUri))
-                extrasStore.setDynamicPalette(extrasState.value.useDynamicWallpaperPalette, hex)
-                extrasStore.setCustomWallpaperIsDark(analysis.isDark)
-                extrasStore.setWallpaperDimAlpha(analysis.recommendedDimAlpha)
-                val contrastLabel = if (analysis.isDark) "text deschis" else "text închis"
-                _statusBanner.value = "Fundal aplicat • auto-contrast ($contrastLabel, $hex)."
+                val (localUri, _) = result
+                val updatedList = (listOf(localUri) + extrasState.value.wallpaperPlaylistUris).distinct().take(24)
+                extrasStore.setWallpaperPlaylistUris(updatedList)
+                applyLocalWallpaper(localUri, showBanner = true)
             } else {
                 _statusBanner.value = "Nu s-a putut încărca imaginea aleasă."
+            }
+        }
+    }
+
+    fun addWallpapersToPlaylist(sourceUris: List<android.net.Uri>) {
+        if (sourceUris.isEmpty()) return
+        viewModelScope.launch {
+            val copied = DynamicPaletteExtractor.copyMultipleWallpapers(appContext, sourceUris)
+            if (copied.isEmpty()) {
+                _statusBanner.value = "Nu s-au putut încărca imaginile selectate."
+                return@launch
+            }
+            val currentList = extrasState.value.wallpaperPlaylistUris
+            val merged = (currentList + copied).distinct().take(24)
+            extrasStore.setWallpaperPlaylistUris(merged)
+            // Apply the first newly added wallpaper immediately so the user sees instant feedback + auto Day/Night
+            applyLocalWallpaper(copied.first(), showBanner = false)
+            _statusBanner.value = "${copied.size} fundaluri adăugate • schimbare automată la ${extrasState.value.wallpaperRotationIntervalHours}h."
+        }
+    }
+
+    fun removeWallpaperFromPlaylist(uri: String) {
+        viewModelScope.launch {
+            val remaining = extrasState.value.wallpaperPlaylistUris.filterNot { it == uri }
+            extrasStore.setWallpaperPlaylistUris(remaining)
+            DynamicPaletteExtractor.deleteLocalWallpaperFile(uri)
+            if (effectiveSettings().customWallpaperUri == uri) {
+                val next = remaining.firstOrNull()
+                if (next != null) {
+                    applyLocalWallpaper(next, showBanner = false)
+                } else {
+                    updateSettings(effectiveSettings().copy(customWallpaperUri = ""))
+                }
+            }
+        }
+    }
+
+    fun selectPlaylistWallpaperNow(uri: String) {
+        viewModelScope.launch {
+            applyLocalWallpaper(uri, showBanner = true)
+        }
+    }
+
+    fun rotateNextWallpaper(force: Boolean = false) {
+        val list = extrasState.value.wallpaperPlaylistUris
+        if (list.size < 2) {
+            if (force && list.size == 1) {
+                selectPlaylistWallpaperNow(list.first())
+            }
+            return
+        }
+        val currentUri = effectiveSettings().customWallpaperUri
+        val curIdx = list.indexOf(currentUri)
+        val nextUri = list[(curIdx + 1) % list.size]
+        viewModelScope.launch {
+            applyLocalWallpaper(nextUri, showBanner = force)
+        }
+    }
+
+    private fun checkWallpaperRotationIfDue() {
+        val intervalHours = extrasState.value.wallpaperRotationIntervalHours
+        val list = extrasState.value.wallpaperPlaylistUris
+        if (intervalHours <= 0 || list.size < 2) return
+        val lastMs = extrasState.value.wallpaperLastChangedMs
+        val elapsedMs = System.currentTimeMillis() - lastMs
+        val intervalMs = intervalHours * 3_600_000L
+        if (lastMs == 0L || elapsedMs >= intervalMs) {
+            rotateNextWallpaper(force = false)
+        }
+    }
+
+    fun setWallpaperRotationIntervalHours(hours: Int) {
+        val clean = hours.coerceIn(0, 24)
+        viewModelScope.launch {
+            extrasStore.setWallpaperRotationIntervalHours(clean)
+            if (clean > 0 && extrasState.value.wallpaperLastChangedMs == 0L) {
+                extrasStore.setWallpaperLastChangedMs(System.currentTimeMillis())
+            }
+            _statusBanner.value = if (clean == 0) {
+                "Schimbarea automată a wallpaper-ului a fost oprită."
+            } else {
+                "Wallpaper-ul se schimbă automat la fiecare ${clean}h."
+            }
+        }
+    }
+
+    fun setAutoThemeFromWallpaper(enabled: Boolean) {
+        viewModelScope.launch {
+            extrasStore.setAutoThemeFromWallpaper(enabled)
+            if (enabled) {
+                val wpUri = effectiveSettings().customWallpaperUri
+                if (wpUri.isNotBlank()) {
+                    applyLocalWallpaper(wpUri, showBanner = true)
+                }
+            }
+        }
+    }
+
+    fun applyVisualPreset(presetId: String) {
+        val current = effectiveSettings()
+        val today = todayTheme()
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.FOCUS)
+        when (presetId) {
+            "ULTRA_MINIMAL" -> {
+                updateSettings(
+                    current.copy(
+                        themeMode = ThemeMode.ADAPTIVE.name,
+                        activeIconStyle = IconStyle.FROSTED_MONO.name,
+                        gridColumns = 4L,
+                        iconScale = 0.94,
+                        showHomeLabels = false,
+                        showSmartWidgets = false,
+                        showSearchBar = false,
+                        batterySaverGlass = false
+                    )
+                )
+                updateDailyTheme(
+                    today.copy(
+                        accentHex = "#60A5FA",
+                        glassOpacity = 0.24,
+                        blurIntensity = 12L
+                    )
+                )
+                viewModelScope.launch {
+                    extrasStore.setWallpaperDimAlpha(0.14f)
+                    _statusBanner.value = "Preset aplicat: Ultra Minimal"
+                }
+            }
+            "NEON_NIGHT" -> {
+                updateSettings(
+                    current.copy(
+                        themeMode = ThemeMode.NIGHT.name,
+                        activeIconStyle = IconStyle.MINIMAL_OUTLINE.name,
+                        gridColumns = 4L,
+                        iconScale = 1.02,
+                        showHomeLabels = true,
+                        showSmartWidgets = true,
+                        showSearchBar = true,
+                        batterySaverGlass = false
+                    )
+                )
+                updateDailyTheme(
+                    today.copy(
+                        accentHex = "#22D3EE",
+                        glassOpacity = 0.46,
+                        blurIntensity = 22L,
+                        backdropPreset = "OBSIDIAN_NIGHT"
+                    )
+                )
+                viewModelScope.launch {
+                    extrasStore.setWallpaperDimAlpha(0.28f)
+                    _statusBanner.value = "Preset aplicat: Neon Night"
+                }
+            }
+            else -> { // CRYSTAL_DAY
+                updateSettings(
+                    current.copy(
+                        themeMode = ThemeMode.DAY.name,
+                        activeIconStyle = IconStyle.LIQUID_GLASS.name,
+                        gridColumns = 4L,
+                        iconScale = 1.0,
+                        showHomeLabels = true,
+                        showSmartWidgets = true,
+                        showSearchBar = true,
+                        batterySaverGlass = false
+                    )
+                )
+                updateDailyTheme(
+                    today.copy(
+                        accentHex = "#1D4ED8",
+                        glassOpacity = 0.36,
+                        blurIntensity = 16L,
+                        backdropPreset = "AURORA_DAY"
+                    )
+                )
+                viewModelScope.launch {
+                    extrasStore.setWallpaperDimAlpha(0.12f)
+                    _statusBanner.value = "Preset aplicat: Crystal Day"
+                }
             }
         }
     }

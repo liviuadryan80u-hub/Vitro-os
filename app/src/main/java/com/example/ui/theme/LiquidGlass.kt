@@ -212,13 +212,13 @@ fun GlassSurface(
     }
 
     val effectiveAlpha = when {
-        opaqueOverlay -> if (glass.isDarkGlass) 0.96f else 0.90f
-        !glass.isDarkGlass && glass.useLightTextOnWallpaper ->
-            // Over a dark custom wallpaper, translucent white glass keeps wallpaper shining while retaining ink contrast
-            (glass.glassOpacity * 0.26f + elevatedAlphaBoost + 0.24f).coerceIn(0.32f, 0.48f)
+        opaqueOverlay -> if (glass.isDarkGlass) 0.96f else 0.92f
+        !glass.isDarkGlass && glass.hasCustomWallpaper ->
+            // Over custom colorful wallpapers, balanced frosted white keeps imagery visible AND bold ink crystal clear
+            (glass.glassOpacity * 0.36f + elevatedAlphaBoost + 0.34f).coerceIn(0.42f, 0.62f)
         !glass.isDarkGlass ->
-            // Over a Day/light backdrop, pure crystal-white glass stays genuinely airy and transparent
-            (glass.glassOpacity * 0.26f + elevatedAlphaBoost + 0.10f).coerceIn(0.16f, 0.32f)
+            // Over a Day/light default backdrop, crystal-white glass stays genuinely airy and transparent
+            (glass.glassOpacity * 0.28f + elevatedAlphaBoost + 0.14f).coerceIn(0.20f, 0.38f)
         glass.hasCustomWallpaper -> (glass.glassOpacity + elevatedAlphaBoost).coerceIn(0.56f, 0.90f)
         else -> (glass.glassOpacity + elevatedAlphaBoost).coerceIn(0.46f, 0.88f)
     }
@@ -226,7 +226,7 @@ fun GlassSurface(
     val rimTop = if (glass.isDarkGlass) GlassRimDarkTop else GlassRimLightTop
     val rimBottom = if (glass.isDarkGlass) GlassRimDarkBottom else GlassRimLightBottom
 
-    val fillBrush = remember(blendedBase, effectiveAlpha, glass.accent, glass.isDarkGlass, opaqueOverlay) {
+    val fillBrush = remember(blendedBase, effectiveAlpha, glass.accent, glass.isDarkGlass, glass.hasCustomWallpaper, opaqueOverlay) {
         if (glass.isDarkGlass) {
             val midAlpha = if (opaqueOverlay) 0.95f else (effectiveAlpha - 0.03f).coerceAtLeast(0.40f)
             val tailColor = lerp(blendedBase, glass.accent, 0.12f)
@@ -239,8 +239,10 @@ fun GlassSurface(
                 )
             )
         } else {
-            val midAlpha = if (opaqueOverlay) 0.88f else (effectiveAlpha * 0.60f).coerceAtLeast(0.09f)
-            val tailAlpha = if (opaqueOverlay) 0.90f else (effectiveAlpha * 0.82f).coerceAtLeast(0.13f)
+            val midFactor = if (glass.hasCustomWallpaper) 0.78f else 0.64f
+            val tailFactor = if (glass.hasCustomWallpaper) 0.92f else 0.84f
+            val midAlpha = if (opaqueOverlay) 0.90f else (effectiveAlpha * midFactor).coerceAtLeast(0.14f)
+            val tailAlpha = if (opaqueOverlay) 0.92f else (effectiveAlpha * tailFactor).coerceAtLeast(0.18f)
             Brush.linearGradient(
                 colors = listOf(
                     blendedBase.copy(alpha = effectiveAlpha),

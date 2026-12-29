@@ -46,6 +46,54 @@ object DynamicPaletteExtractor {
             }
         }
 
+    suspend fun copyMultipleWallpapers(context: Context, sourceUris: List<Uri>): List<String> =
+        withContext(Dispatchers.IO) {
+            if (sourceUris.isEmpty()) return@withContext emptyList()
+            val dir = File(context.filesDir, "wallpapers").apply { if (!exists()) mkdirs() }
+            val stamp = System.currentTimeMillis()
+            buildList {
+                sourceUris.take(12).forEachIndexed { idx, uri ->
+                    try {
+                        val dest = File(dir, "wp_${stamp}_$idx.jpg")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(dest).use { output ->
+                                input.copyTo(output)
+                            }
+                            if (dest.length() > 0L) add(dest.toURI().toString())
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+
+    suspend fun extractAccentForLocalUri(context: Context, localUri: String): String =
+        withContext(Dispatchers.IO) {
+            try {
+                val path = Uri.parse(localUri).path
+                if (!path.isNullOrBlank()) {
+                    val f = File(path)
+                    if (f.exists()) {
+                        return@withContext extractAccentFromFile(f) ?: extractSystemWallpaperHex(context) ?: "#38BDF8"
+                    }
+                }
+                extractSystemWallpaperHex(context) ?: "#38BDF8"
+            } catch (_: Exception) {
+                "#38BDF8"
+            }
+        }
+
+    fun deleteLocalWallpaperFile(localUri: String) {
+        try {
+            val path = Uri.parse(localUri).path ?: return
+            val f = File(path)
+            if (f.exists() && f.absolutePath.contains("wallpapers")) {
+                f.delete()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     fun extractSystemWallpaperHex(context: Context): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return null
         return try {
@@ -136,15 +184,17 @@ object DynamicPaletteExtractor {
             ) ?: return@withContext defaultAnalysis
             var weightedLumSum = 0.0
             var weightSum = 0.0
+            var brightRatioCount = 0
             var sqSum = 0.0
             var rawCount = 0
-            val stepX = (bmp.width / 16).coerceAtLeast(1)
-            val stepY = (bmp.height / 16).coerceAtLeast(1)
+            val hsv = FloatArray(3)
+            val stepX = (bmp.width / 18).coerceAtLeast(1)
+            val stepY = (bmp.height / 18).coerceAtLeast(1)
             var y = 0
             while (y < bmp.height) {
                 val yFrac = y.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
-                // Weight top clock region (0..45%) higher so clock/status text stays readable
-                val weight = if (yFrac <= 0.45f) 1.6 else 1.0
+                // Slightly weight center/upper-middle so luminous subjects (e.g. bright teal/pastel faces) trigger Day mode accurately
+                val weight = if (yFrac in 0.15f..0.75f) 1.35 else 1.0
                 var x = 0
                 while (x < bmp.width) {
                     val px = bmp.getPixel(x, y)
@@ -152,7 +202,10 @@ object DynamicPaletteExtractor {
                     val g = Color.green(px) / 255.0
                     val b = Color.blue(px) / 255.0
                     val lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                    weightedLumSum += lum * weight
+                    Color.colorToHSV(px, hsv)
+                    val effective = lum * 0.72 + hsv[2] * 0.28
+                    if (effective >= 0.45) brightRatioCount++
+                    weightedLumSum += effective * weight
                     weightSum += weight
                     sqSum += lum * lum
                     rawCount++
@@ -163,13 +216,16 @@ object DynamicPaletteExtractor {
             bmp.recycle()
             if (weightSum == 0.0 || rawCount == 0) return@withContext defaultAnalysis
             val avg = (weightedLumSum / weightSum).toFloat().coerceIn(0f, 1f)
+            val brightFraction = brightRatioCount.toFloat() / rawCount.toFloat()
             val variance = ((sqSum / rawCount) - (avg * avg)).coerceAtLeast(0.0)
             val stdDev = kotlin.math.sqrt(variance).toFloat()
-            val isDark = avg < 0.50f
+            // Dark only when genuinely dark overall (so vibrant teal/cyan/pastel wallpapers switch to Day Mode as requested)
+            val isDark = avg < 0.40f && brightFraction < 0.42f
             val recommendedDim = when {
-                avg in 0.40f..0.60f || stdDev > 0.24f -> 0.28f
-                avg < 0.26f -> 0.16f
-                else -> 0.22f
+                isDark && avg < 0.22f -> 0.16f
+                isDark -> 0.24f
+                stdDev > 0.22f -> 0.14f
+                else -> 0.10f
             }
             WallpaperAnalysis(isDark = isDark, avgLuminance = avg, recommendedDimAlpha = recommendedDim)
         } catch (_: Exception) {

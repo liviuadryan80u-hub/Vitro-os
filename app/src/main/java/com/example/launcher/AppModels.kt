@@ -201,6 +201,10 @@ data class VitroExtrasState(
     val homeLayoutLocked: Boolean = false,
     val wallpaperDimAlpha: Float = 0.24f,
     val customWallpaperIsDark: Boolean = true,
-    val freeHomeItems: List<FreeHomeItem> = emptyList()
+    val freeHomeItems: List<FreeHomeItem> = emptyList(),
+    val wallpaperPlaylistUris: List<String> = emptyList(),
+    val wallpaperRotationIntervalHours: Int = 2,
+    val wallpaperLastChangedMs: Long = 0L,
+    val autoThemeFromWallpaper: Boolean = true
 )
 

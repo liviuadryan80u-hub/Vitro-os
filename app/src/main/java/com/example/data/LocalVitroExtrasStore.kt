@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.launcher.CountdownEvent
@@ -58,6 +59,10 @@ class LocalVitroExtrasStore(private val context: Context) {
     private val keyWallpaperDimAlpha = floatPreferencesKey("wallpaper_dim_alpha")
     private val keyCustomWallpaperIsDark = booleanPreferencesKey("custom_wallpaper_is_dark")
     private val keyFreeHomeItems = stringPreferencesKey("free_home_items_json")
+    private val keyWallpaperPlaylist = stringPreferencesKey("wallpaper_playlist_uris_json")
+    private val keyWallpaperIntervalHours = intPreferencesKey("wallpaper_rotation_interval_hours")
+    private val keyWallpaperLastChangedMs = longPreferencesKey("wallpaper_last_changed_ms")
+    private val keyAutoThemeFromWallpaper = booleanPreferencesKey("auto_theme_from_wallpaper")
 
     val extrasFlow: Flow<VitroExtrasState> = context.vitroExtrasDataStore.data.map { prefs ->
         VitroExtrasState(
@@ -89,7 +94,11 @@ class LocalVitroExtrasStore(private val context: Context) {
             homeLayoutLocked = prefs[keyHomeLayoutLocked] ?: false,
             wallpaperDimAlpha = (prefs[keyWallpaperDimAlpha] ?: 0.24f).coerceIn(0f, 0.65f),
             customWallpaperIsDark = prefs[keyCustomWallpaperIsDark] ?: true,
-            freeHomeItems = parseFreeHomeItems(prefs[keyFreeHomeItems].orEmpty())
+            freeHomeItems = parseFreeHomeItems(prefs[keyFreeHomeItems].orEmpty()),
+            wallpaperPlaylistUris = parseStringList(prefs[keyWallpaperPlaylist].orEmpty()),
+            wallpaperRotationIntervalHours = (prefs[keyWallpaperIntervalHours] ?: 2).coerceIn(0, 24),
+            wallpaperLastChangedMs = prefs[keyWallpaperLastChangedMs] ?: 0L,
+            autoThemeFromWallpaper = prefs[keyAutoThemeFromWallpaper] ?: true
         )
     }
 
@@ -332,6 +341,30 @@ class LocalVitroExtrasStore(private val context: Context) {
     suspend fun setFreeHomeItems(items: List<FreeHomeItem>) {
         context.vitroExtrasDataStore.edit { prefs ->
             prefs[keyFreeHomeItems] = serializeFreeHomeItems(items)
+        }
+    }
+
+    suspend fun setWallpaperPlaylistUris(uris: List<String>) {
+        context.vitroExtrasDataStore.edit { prefs ->
+            prefs[keyWallpaperPlaylist] = JSONArray(uris.distinct().take(24)).toString()
+        }
+    }
+
+    suspend fun setWallpaperRotationIntervalHours(hours: Int) {
+        context.vitroExtrasDataStore.edit { prefs ->
+            prefs[keyWallpaperIntervalHours] = hours.coerceIn(0, 24)
+        }
+    }
+
+    suspend fun setWallpaperLastChangedMs(tsMs: Long) {
+        context.vitroExtrasDataStore.edit { prefs ->
+            prefs[keyWallpaperLastChangedMs] = tsMs
+        }
+    }
+
+    suspend fun setAutoThemeFromWallpaper(enabled: Boolean) {
+        context.vitroExtrasDataStore.edit { prefs ->
+            prefs[keyAutoThemeFromWallpaper] = enabled
         }
     }
 

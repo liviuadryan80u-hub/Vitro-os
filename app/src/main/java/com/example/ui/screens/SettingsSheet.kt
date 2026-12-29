@@ -11,6 +11,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -39,14 +40,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,7 +76,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
+import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -151,6 +162,16 @@ fun SettingsSheet(
     onUpdateDailyTheme: (DailyThemeConfig) -> Unit,
     onUpdateGesture: (GestureMapping) -> Unit,
     onPickWallpaper: (android.net.Uri) -> Unit = {},
+    wallpaperPlaylistUris: List<String> = emptyList(),
+    wallpaperRotationIntervalHours: Int = 2,
+    autoThemeFromWallpaper: Boolean = true,
+    onAddWallpapersToPlaylist: (List<android.net.Uri>) -> Unit = {},
+    onRemoveWallpaperFromPlaylist: (String) -> Unit = {},
+    onSelectPlaylistWallpaper: (String) -> Unit = {},
+    onRotateNextWallpaper: () -> Unit = {},
+    onChangeWallpaperRotationHours: (Int) -> Unit = {},
+    onToggleAutoThemeFromWallpaper: (Boolean) -> Unit = {},
+    onApplyVisualPreset: (String) -> Unit = {},
     onToggleDynamicPalette: (Boolean) -> Unit = {},
     onExportBackup: (android.net.Uri) -> Unit = {},
     onImportBackup: (android.net.Uri) -> Unit = {},
@@ -249,6 +270,14 @@ fun SettingsSheet(
     ) { uri ->
         if (uri != null) {
             onPickWallpaper(uri)
+        }
+    }
+
+    val multiPhotoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 12)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            onAddWallpapersToPlaylist(uris)
         }
     }
 
@@ -415,6 +444,47 @@ fun SettingsSheet(
                                 }
                             }
                         }
+
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Presetări vizuale 1-tap", style = MaterialTheme.typography.titleMedium)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        VisualPresetCard(
+                                            title = "Ultra Minimal",
+                                            subtitle = "Aerisit, fără text",
+                                            icon = Icons.Rounded.Tune,
+                                            colors = listOf(Color(0xFF93C5FD), Color(0xFFE2E8F0)),
+                                            tag = "preset_ultra_minimal",
+                                            onClick = { onApplyVisualPreset("ULTRA_MINIMAL") },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        VisualPresetCard(
+                                            title = "Neon Night",
+                                            subtitle = "Întunecat, cyan",
+                                            icon = Icons.Rounded.DarkMode,
+                                            colors = listOf(Color(0xFF0F172A), Color(0xFF06B6D4)),
+                                            tag = "preset_neon_night",
+                                            onClick = { onApplyVisualPreset("NEON_NIGHT") },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        VisualPresetCard(
+                                            title = "Crystal Day",
+                                            subtitle = "Alb clar, contrast",
+                                            icon = Icons.Rounded.LightMode,
+                                            colors = listOf(Color(0xFFFFFFFF), Color(0xFF38BDF8)),
+                                            tag = "preset_crystal_day",
+                                            onClick = { onApplyVisualPreset("CRYSTAL_DAY") },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         item {
                             GlassSurface(
                                 Modifier.fillMaxWidth(),
@@ -612,7 +682,7 @@ fun SettingsSheet(
                                     ) {
                                         Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Alege fundal din galerie (Photo Picker)")
+                                        Text("Alege fundal din galerie")
                                     }
                                     if (settings.customWallpaperUri.isNotBlank()) {
                                         Text(
@@ -626,11 +696,147 @@ fun SettingsSheet(
                                         )
                                     }
                                     SettingSwitchRow(
+                                        title = "Mod Zi / Noapte automat după wallpaper",
+                                        subtitle = "Fundal întunecat → Noapte • Fundal luminos → Zi",
+                                        checked = autoThemeFromWallpaper,
+                                        onCheckedChange = onToggleAutoThemeFromWallpaper
+                                    )
+                                    SettingSwitchRow(
                                         title = "Paletă dinamică din wallpaper",
                                         subtitle = if (dynamicAccentHex.isNotBlank()) "Nuanță detectată: $dynamicAccentHex" else "Extrage automat culoarea dominantă a fundalului",
                                         checked = useDynamicPalette,
                                         onCheckedChange = onToggleDynamicPalette
                                     )
+                                }
+                            }
+                        }
+
+                        item {
+                            GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Rounded.Collections, contentDescription = null, tint = glass.accent, modifier = Modifier.size(20.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Galerie wallpaper automată", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        Text(
+                                            text = "${wallpaperPlaylistUris.size} img.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = glass.accent
+                                        )
+                                    }
+                                    Text(
+                                        text = "Alege mai multe imagini din galerie, iar VitroOS le schimbă automat la intervalul ales și adaptează modul Zi / Noapte.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                multiPhotoPicker.launch(
+                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                )
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier.weight(1f).testTag("pick_multiple_wallpapers_button")
+                                        ) {
+                                            Icon(Icons.Rounded.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Adaugă mai multe", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        if (wallpaperPlaylistUris.size >= 2) {
+                                            OutlinedButton(
+                                                onClick = onRotateNextWallpaper,
+                                                shape = RoundedCornerShape(14.dp),
+                                                modifier = Modifier.testTag("rotate_wallpaper_now_button")
+                                            ) {
+                                                Icon(Icons.Rounded.Shuffle, contentDescription = "Schimbă acum", modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Următorul")
+                                            }
+                                        }
+                                    }
+                                    Text("Interval schimbare automată:", style = MaterialTheme.typography.labelLarge)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        listOf(0 to "Oprit", 1 to "1h", 2 to "2h", 3 to "3h", 6 to "6h", 12 to "12h").forEach { (hours, label) ->
+                                            val sel = wallpaperRotationIntervalHours == hours
+                                            Box(
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(
+                                                        if (sel) glass.accent.copy(alpha = 0.28f)
+                                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                                    )
+                                                    .clickable { onChangeWallpaperRotationHours(hours) }
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                                    .testTag("wallpaper_interval_$hours"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (sel) glass.accent else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (wallpaperPlaylistUris.isNotEmpty()) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(wallpaperPlaylistUris, key = { it }) { uriStr ->
+                                                val isActive = settings.customWallpaperUri == uriStr
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(width = 76.dp, height = 112.dp)
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .border(
+                                                            width = if (isActive) 2.5.dp else 1.dp,
+                                                            color = if (isActive) glass.accent else Color.White.copy(alpha = 0.35f),
+                                                            shape = RoundedCornerShape(14.dp)
+                                                        )
+                                                        .clickable { onSelectPlaylistWallpaper(uriStr) }
+                                                ) {
+                                                    AsyncImage(
+                                                        model = android.net.Uri.parse(uriStr),
+                                                        contentDescription = "Wallpaper salvat",
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .minimumInteractiveComponentSize()
+                                                            .size(22.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color.Black.copy(alpha = 0.62f))
+                                                            .clickable { onRemoveWallpaperFromPlaylist(uriStr) },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Close,
+                                                            contentDescription = "Șterge wallpaper",
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1178,7 +1384,7 @@ fun SettingsSheet(
                                         Text("Resetează la setările implicite")
                                     }
                                     Text(
-                                        text = "VitroOS v1.8.4 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.8.5 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1213,6 +1419,57 @@ fun SettingsSheet(
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun VisualPresetCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    colors: List<Color>,
+    tag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .clickable(onClick = onClick)
+            .padding(8.dp)
+            .testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(colors)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = if (colors.first() == Color(0xFF0F172A)) Color.White else Color(0xFF0F172A),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
