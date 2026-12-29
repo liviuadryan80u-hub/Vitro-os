@@ -114,18 +114,23 @@ class VitroNotificationListenerService : NotificationListenerService() {
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap?) {
         super.onNotificationRankingUpdate(rankingMap)
-        publishCurrentNotifications()
+        publishCurrentNotifications(rankingMap)
     }
 
     fun publishNow() {
         publishCurrentNotifications()
     }
 
-    private fun publishCurrentNotifications() {
+    private fun publishCurrentNotifications(rankingMap: RankingMap? = null) {
         val active = try {
             activeNotifications ?: emptyArray()
         } catch (_: Exception) {
             emptyArray()
+        }
+        val effectiveRanking = rankingMap ?: try {
+            currentRanking
+        } catch (_: Exception) {
+            null
         }
         val pm = packageManager
 
@@ -165,16 +170,20 @@ class VitroNotificationListenerService : NotificationListenerService() {
                 )
             }
 
-        val nonSystemSelf = active.filter { it.packageName != packageName && !it.isOngoing }
+        val nonSystemSelf = active.filter { sbn ->
+            val notif = sbn.notification ?: return@filter false
+            sbn.packageName != packageName &&
+                !sbn.isOngoing &&
+                (notif.flags and Notification.FLAG_ONGOING_EVENT) == 0 &&
+                (notif.flags and Notification.FLAG_FOREGROUND_SERVICE) == 0
+        }
         val groupChildKeys = nonSystemSelf
             .filter { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 && !it.groupKey.isNullOrBlank() }
             .map { it.groupKey }
             .toSet()
 
+        val tempRanking = Ranking()
         val mapped = nonSystemSelf
-            .filterNot { sbn ->
-                (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 && sbn.groupKey in groupChildKeys
-            }
             .mapNotNull { sbn ->
                 val notif = sbn.notification ?: return@mapNotNull null
                 val extras = notif.extras ?: return@mapNotNull null
@@ -183,11 +192,50 @@ class VitroNotificationListenerService : NotificationListenerService() {
                     .ifBlank { extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty().trim() }
                     .ifBlank { extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty().trim() }
                 if (title.isBlank() && text.isBlank()) return@mapNotNull null
+
+                val hasRanking = effectiveRanking != null && try {
+                    effectiveRanking.getRanking(sbn.key, tempRanking)
+                } catch (_: Exception) {
+                    false
+                }
+                val importance = if (hasRanking && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    tempRanking.importance
+                } else {
+                    Int.MAX_VALUE
+                }
+                val isAmbient = if (hasRanking) {
+                    @Suppress("DEPRECATION")
+                    tempRanking.isAmbient
+                } else {
+                    false
+                }
+                val isGroupSummary = (notif.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+                val isSystemPackage = sbn.packageName == "com.android.systemui" || sbn.packageName == "android"
+                val isRankerGroup = sbn.tag.orEmpty().contains("ranker_group", ignoreCase = true) ||
+                    sbn.groupKey.orEmpty().contains("ranker_group", ignoreCase = true) ||
+                    notif.group.orEmpty().contains("ranker_group", ignoreCase = true)
+
+                if (isPhantomOrHiddenNotification(
+                        packageName = sbn.packageName,
+                        tag = sbn.tag,
+                        category = notif.category,
+                        flags = notif.flags,
+                        isClearable = sbn.isClearable,
+                        hasGroupChildren = isGroupSummary && sbn.groupKey in groupChildKeys,
+                        isRankerGroup = isRankerGroup,
+                        isLowImportance = isAmbient || (importance != Int.MAX_VALUE && importance <= android.app.NotificationManager.IMPORTANCE_MIN),
+                        title = title,
+                        text = text
+                    )
+                ) {
+                    return@mapNotNull null
+                }
+
                 val appName = try {
                     val info = pm.getApplicationInfo(sbn.packageName, 0)
                     pm.getApplicationLabel(info).toString()
                 } catch (_: Exception) {
-                    sbn.packageName
+                    if (isSystemPackage) "System" else sbn.packageName
                 }
                 LiveNotificationItem(
                     key = sbn.key,
@@ -202,4 +250,58 @@ class VitroNotificationListenerService : NotificationListenerService() {
         NotificationHub.updateFromActive(mapped, activeTimers)
     }
 }
+
+private val OVERFLOW_NOTIFICATION_REGEX = Regex(
+    """(?i)^\+?\s*\d+\s+(more\s+notif\w*|more\s+alert\w*|mai\s+multe\s+notif\w*|notif\w*\s+în\s+plus|más\s+notif\w*|notif\w*\s+más|autre[s]?\s+notif\w*|weitere[n]?\s+benachrichtig\w*|altr[ae]\s+notif\w*)|""" +
+        """(?i)(more\s+notifications?\s*$|mai\s+multe\s+notificări|notificări\s+în\s+plus|displaying\s+over\s+other\s+apps|running\s+in\s+the?\s*background|afişează\s+peste\s+alte\s+aplicații|afișează\s+peste\s+alte\s+aplicații|rulează\s+în\s+fundal)"""
+)
+
+private val HIDDEN_SYSTEM_TAG_TOKENS = listOf(
+    "ranker_group", "overflow", "low_priority", "alerting_summary",
+    "silent", "hidden", "fg_service", "background"
+)
+
+internal fun isPhantomOrHiddenNotification(
+    packageName: String,
+    tag: String?,
+    category: String?,
+    flags: Int,
+    isClearable: Boolean,
+    hasGroupChildren: Boolean,
+    isRankerGroup: Boolean,
+    isLowImportance: Boolean,
+    title: String,
+    text: String
+): Boolean {
+    val isGroupSummary = (flags and Notification.FLAG_GROUP_SUMMARY) != 0
+    if (hasGroupChildren) return true
+    if (isGroupSummary && isRankerGroup) return true
+    if (isLowImportance) return true
+
+    val isSystemPkg = packageName == "com.android.systemui" || packageName == "android"
+    val combined = "$title $text".trim()
+
+    if (isGroupSummary && OVERFLOW_NOTIFICATION_REGEX.containsMatchIn(combined)) return true
+
+    if (isSystemPkg) {
+        if (isGroupSummary) return true
+        if (OVERFLOW_NOTIFICATION_REGEX.containsMatchIn(title) || OVERFLOW_NOTIFICATION_REGEX.containsMatchIn(text)) {
+            return true
+        }
+        val tagLower = tag.orEmpty().lowercase()
+        if (HIDDEN_SYSTEM_TAG_TOKENS.any { it in tagLower }) return true
+        val isNoClear = (flags and Notification.FLAG_NO_CLEAR) != 0
+        if (isNoClear && (category == Notification.CATEGORY_SYSTEM ||
+                category == Notification.CATEGORY_SERVICE ||
+                category == Notification.CATEGORY_PROGRESS ||
+                category == Notification.CATEGORY_STATUS)
+        ) {
+            return true
+        }
+    }
+
+    if (!isClearable && category == Notification.CATEGORY_SERVICE) return true
+    return false
+}
+
 

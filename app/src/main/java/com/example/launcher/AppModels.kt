@@ -208,6 +208,7 @@ data class VitroExtrasState(
     val autoThemeFromWallpaper: Boolean = true,
     val appLanguage: String = "SYSTEM",
     val onboardingCompleted: Boolean = false,
-    val autoEcoOnBatterySaver: Boolean = true
+    val autoEcoOnBatterySaver: Boolean = true,
+    val smartInsightLang: String = ""
 )
 

@@ -766,7 +766,8 @@ fun HomeScreen(
                                                 onLaunchApp = onLaunchApp,
                                                 onOpenNotificationApp = { pkg -> appsByPackage[pkg]?.let(onLaunchApp) },
                                                 onGrantNotificationAccess = onGrantNotifications,
-                                                compactScale = scale
+                                                compactScale = scale,
+                                                insightLangCode = extras.smartInsightLang
                                             )
                                         }
                                     }

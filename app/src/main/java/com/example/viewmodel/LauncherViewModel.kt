@@ -1134,6 +1134,9 @@ class LauncherViewModel(
         }
     }
 
+    private fun currentEffectiveLangCode(): String =
+        com.example.ui.theme.resolveVitroStrings(extrasState.value.appLanguage).langCode.uppercase()
+
     fun runLocalSmartSort() {
         val hidden = effectiveVault().hiddenPackages.toSet()
         val visible = enrichedApps.value.filter { it.packageName !in hidden }
@@ -1142,19 +1145,29 @@ class LauncherViewModel(
             return
         }
         _aiError.value = null
+        val langCode = currentEffectiveLangCode()
         viewModelScope.launch {
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             val result = LocalSmartOrganizer.organize(
                 visibleApps = visible,
                 hourOfDay = hour,
                 batteryPercent = _deviceStatus.value.batteryPercent,
-                activeNotificationCount = liveNotifications.value.size
+                activeNotificationCount = liveNotifications.value.size,
+                langCode = langCode
             )
             cloudRepo.saveSmartInsight(result.insight)
+            extrasStore.setSmartInsightLang(langCode)
             result.folders.forEach { folder ->
                 cloudRepo.saveFolder(folder.id, folder)
             }
-            _statusBanner.value = "Sortare locală gata: ${result.folders.size} foldere create!"
+            _statusBanner.value = when (langCode) {
+                "EN" -> "Local sort ready: ${result.folders.size} folders created!"
+                "ES" -> "Orden local listo: ${result.folders.size} carpetas creadas."
+                "FR" -> "Tri local prêt : ${result.folders.size} dossiers créés !"
+                "DE" -> "Lokale Sortierung fertig: ${result.folders.size} Ordner!"
+                "IT" -> "Ordine locale pronto: ${result.folders.size} cartelle create!"
+                else -> "Sortare locală gata: ${result.folders.size} foldere create!"
+            }
         }
     }
 
@@ -1168,6 +1181,7 @@ class LauncherViewModel(
         }
         _aiLoading.value = true
         _aiError.value = null
+        val langCode = currentEffectiveLangCode()
         viewModelScope.launch {
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             val result = aiService.organizeAppsAndGenerateInsight(
@@ -1175,7 +1189,8 @@ class LauncherViewModel(
                 hourOfDay = hour,
                 batteryPercent = _deviceStatus.value.batteryPercent,
                 activeNotificationCount = liveNotifications.value.size,
-                personalApiKey = extrasState.value.personalGeminiApiKey
+                personalApiKey = extrasState.value.personalGeminiApiKey,
+                langCode = langCode
             )
             result.onSuccess { organized ->
                 cloudRepo.saveSmartInsight(
@@ -1187,6 +1202,7 @@ class LauncherViewModel(
                         suggestedWidgetTitle = organized.suggestedWidgetTitle
                     )
                 )
+                extrasStore.setSmartInsightLang(langCode)
                 organized.folders.forEachIndexed { idx, folder ->
                     cloudRepo.saveFolder(
                         folderId = "ai_folder_${idx + 1}",
@@ -1198,7 +1214,14 @@ class LauncherViewModel(
                         )
                     )
                 }
-                _statusBanner.value = "Gemini AI a actualizat folderele și widgetul inteligent!"
+                _statusBanner.value = when (langCode) {
+                    "EN" -> "Gemini AI updated your folders and smart widget!"
+                    "ES" -> "Gemini AI actualizó tus carpetas y el widget inteligente."
+                    "FR" -> "Gemini AI a mis à jour vos dossiers et le widget !"
+                    "DE" -> "Gemini AI hat Ordner und Smart-Widget aktualisiert!"
+                    "IT" -> "Gemini AI ha aggiornato cartelle e widget intelligente!"
+                    else -> "Gemini AI a actualizat folderele și widgetul inteligent!"
+                }
             }.onFailure { err ->
                 _aiError.value = err.localizedMessage ?: "Analiza Gemini AI nu a putut fi finalizată."
             }
@@ -1229,7 +1252,8 @@ class LauncherViewModel(
                 hourOfDay = hour,
                 batteryPercent = _deviceStatus.value.batteryPercent,
                 currentSettings = effectiveSettings(),
-                personalApiKey = extrasState.value.personalGeminiApiKey
+                personalApiKey = extrasState.value.personalGeminiApiKey,
+                langCode = currentEffectiveLangCode()
             ).onSuccess { proposal ->
                 _aiPersonalizationProposal.value = proposal
             }.onFailure { err ->
@@ -1705,7 +1729,8 @@ class LauncherViewModel(
         viewModelScope.launch {
             aiService.askQuickQuestion(
                 question = clean,
-                personalApiKey = extrasState.value.personalGeminiApiKey
+                personalApiKey = extrasState.value.personalGeminiApiKey,
+                langCode = currentEffectiveLangCode()
             ).onSuccess { answer ->
                 _searchAiAnswer.value = answer
             }.onFailure { err ->

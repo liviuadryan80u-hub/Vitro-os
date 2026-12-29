@@ -87,27 +87,36 @@ data class AiPersonalizationResult(
 
 class GeminiAiService {
 
+    private fun targetLanguageInstruction(langCode: String): String = when (langCode.trim().uppercase()) {
+        "EN" -> "English"
+        "ES" -> "Spanish (Español)"
+        "FR" -> "French (Français)"
+        "DE" -> "German (Deutsch)"
+        "IT" -> "Italian (Italiano)"
+        else -> "Romanian (limba română)"
+    }
+
     private val organizeSchema = Schema.obj(
         properties = mapOf(
-            "headline" to Schema.string(description = "Titlu scurt în română (max 6 cuvinte)"),
-            "summary" to Schema.string(description = "Rezumat concis în română al obiceiurilor și organizării (max 2 propoziții)"),
-            "focusTip" to Schema.string(description = "Sfat practic de productivitate sau autonomie baterie în română"),
-            "suggestedWidgetTitle" to Schema.string(description = "Titlu scurt pentru widgetul inteligent (2-3 cuvinte)"),
+            "headline" to Schema.string(description = "Short headline in the requested language (max 6 words)"),
+            "summary" to Schema.string(description = "Concise summary in the requested language about usage habits and organization (max 2 sentences)"),
+            "focusTip" to Schema.string(description = "Practical productivity or battery tip in the requested language"),
+            "suggestedWidgetTitle" to Schema.string(description = "Short title for the smart widget in the requested language (2-3 words)"),
             "recommendedPackages" to Schema.array(
                 items = Schema.string(),
-                description = "Maxim 6 nume exacte de pachete din lista oferită"
+                description = "Up to 6 exact package names from the provided list"
             ),
             "folders" to Schema.array(
                 items = Schema.obj(
                     properties = mapOf(
-                        "name" to Schema.string(description = "Nume folder scurt în română"),
+                        "name" to Schema.string(description = "Short folder name in the requested language"),
                         "packages" to Schema.array(
                             items = Schema.string(),
-                            description = "Nume exacte de pachete care aparțin acestui folder"
+                            description = "Exact package names belonging to this folder"
                         )
                     )
                 ),
-                description = "Între 2 și 5 foldere contextuale inteligente"
+                description = "Between 2 and 5 contextual smart folders"
             )
         )
     )
@@ -136,7 +145,7 @@ class GeminiAiService {
             "focusProfile" to Schema.string(description = "Exact unul din: ALL, HOME, WORK, EVENING, DRIVE"),
             "dockPackages" to Schema.array(items = Schema.string(), description = "Maxim 4 pachete exacte din lista"),
             "pinnedPackages" to Schema.array(items = Schema.string(), description = "Maxim 12 pachete exacte din lista"),
-            "explanationRo" to Schema.string(description = "Explicatie scurta in romana (max 2 propozitii) despre alegeri")
+            "explanationRo" to Schema.string(description = "Short explanation in the requested language (max 2 sentences) about these choices")
         )
     )
 
@@ -589,10 +598,13 @@ class GeminiAiService {
         hourOfDay: Int,
         batteryPercent: Int,
         activeNotificationCount: Int,
-        personalApiKey: String = ""
+        personalApiKey: String = "",
+        langCode: String = "RO"
     ): Result<AiOrganizationResult> {
+        val lang = langCode.trim().uppercase()
+        val langName = targetLanguageInstruction(lang)
         if (visibleApps.isEmpty()) {
-            return Result.failure(IllegalStateException("Nu există aplicații vizibile pentru analiză."))
+            return Result.failure(IllegalStateException("No visible apps available for analysis."))
         }
         return try {
             val appSummary = visibleApps
@@ -603,14 +615,15 @@ class GeminiAiService {
                 }
 
             val prompt = """
-                Ești asistentul de organizare pentru launcherul Android VitroOS.
-                Răspunde STRICT în limba română, concis și util.
-                Ora curentă: $hourOfDay:00. Baterie: $batteryPercent%. Notificări active: $activeNotificationCount.
-                Aplicații instalate (sortate după scorul local de obicei):
+                You are the smart organization assistant for the VitroOS Android launcher.
+                Respond STRICTLY in $langName, concise and helpful.
+                Every text field (headline, summary, focusTip, suggestedWidgetTitle, folder names) MUST be written in $langName.
+                Current time: $hourOfDay:00. Battery: $batteryPercent%. Active notifications: $activeNotificationCount.
+                Installed apps (sorted by local habit score):
                 $appSummary
 
-                Grupează aplicațiile în 2-5 foldere inteligente și recomandă până la 6 aplicații pentru momentul zilei.
-                Folosește EXCLUSIV valorile exacte de `pkg=` din lista de mai sus. Nu inventa pachete.
+                Group apps into 2-5 smart folders and recommend up to 6 apps for this time of day.
+                Use ONLY exact `pkg=` values from the list above. Do not invent package names.
             """.trimIndent()
 
             val rawOutput = if (personalApiKey.isNotBlank()) {
@@ -670,10 +683,38 @@ class GeminiAiService {
 
             Result.success(
                 AiOrganizationResult(
-                    headline = root.optString("headline", "Ritm inteligent").take(160),
-                    summary = root.optString("summary", "Aplicațiile au fost grupate după obiceiurile tale.").take(600),
-                    focusTip = root.optString("focusTip", "Folosește căutarea globală pentru lansări instant.").take(240),
-                    suggestedWidgetTitle = root.optString("suggestedWidgetTitle", "Focus Zilnic").take(80),
+                    headline = root.optString("headline", when (lang) {
+                        "EN" -> "Smart Rhythm"
+                        "ES" -> "Ritmo Inteligente"
+                        "FR" -> "Rythme Intelligent"
+                        "DE" -> "Smarter Rhythmus"
+                        "IT" -> "Ritmo Intelligente"
+                        else -> "Ritm inteligent"
+                    }).take(160),
+                    summary = root.optString("summary", when (lang) {
+                        "EN" -> "Your apps have been grouped based on your habits."
+                        "ES" -> "Tus apps fueron agrupadas según tus hábitos."
+                        "FR" -> "Vos applis ont été regroupées selon vos habitudes."
+                        "DE" -> "Deine Apps wurden nach deinen Gewohnheiten sortiert."
+                        "IT" -> "Le tue app sono state raggruppate secondo le tue abitudini."
+                        else -> "Aplicațiile au fost grupate după obiceiurile tale."
+                    }).take(600),
+                    focusTip = root.optString("focusTip", when (lang) {
+                        "EN" -> "Use global search for instant app launches."
+                        "ES" -> "Usa la búsqueda global para abrir apps al instante."
+                        "FR" -> "Utilisez la recherche globale pour tout ouvrir vite."
+                        "DE" -> "Nutze die globale Suche für schnellen Zugriff."
+                        "IT" -> "Usa la ricerca globale per aprire le app subito."
+                        else -> "Folosește căutarea globală pentru lansări instant."
+                    }).take(240),
+                    suggestedWidgetTitle = root.optString("suggestedWidgetTitle", when (lang) {
+                        "EN" -> "Daily Focus"
+                        "ES" -> "Enfoque Diario"
+                        "FR" -> "Focus Quotidien"
+                        "DE" -> "Tagesfokus"
+                        "IT" -> "Focus Giornaliero"
+                        else -> "Focus Zilnic"
+                    }).take(80),
                     recommendedPackages = recommended,
                     folders = folders
                 )
@@ -701,10 +742,12 @@ class GeminiAiService {
         hourOfDay: Int,
         batteryPercent: Int,
         currentSettings: LauncherSettings,
-        personalApiKey: String = ""
+        personalApiKey: String = "",
+        langCode: String = "RO"
     ): Result<AiPersonalizationResult> {
+        val langName = targetLanguageInstruction(langCode)
         if (visibleApps.isEmpty()) {
-            return Result.failure(IllegalStateException("Nu există aplicații vizibile pentru personalizare."))
+            return Result.failure(IllegalStateException("No visible apps available for personalization."))
         }
         return try {
             val appSummary = visibleApps
@@ -713,18 +756,18 @@ class GeminiAiService {
                 .joinToString("\n") { app ->
                     "- ${app.label} | pkg=${app.packageName} | cat=${app.category} | score=${"%.1f".format(app.habitScore)}"
                 }
-            val prefLine = userPreferenceText.trim().ifBlank { "Optimizare echilibrată pe baza obiceiurilor mele" }
+            val prefLine = userPreferenceText.trim().ifBlank { "Balanced optimization based on my habits" }
             val prompt = """
-                Ești configuratorul inteligent pentru launcherul Android VitroOS.
-                Răspunde STRICT în română prin schema JSON cerută.
-                Preferința utilizatorului: "$prefLine"
-                Ora curentă: $hourOfDay:00. Baterie: $batteryPercent%.
-                Setări curente: themeMode=${currentSettings.themeMode}, iconStyle=${currentSettings.activeIconStyle}, cols=${currentSettings.gridColumns}, scale=${currentSettings.iconScale}.
-                Aplicații instalate (sortate după frecvența de utilizare):
+                You are the smart configurator for the VitroOS Android launcher.
+                Respond STRICTLY in $langName using the requested JSON schema (write explanationRo in $langName).
+                User preference: "$prefLine"
+                Current time: $hourOfDay:00. Battery: $batteryPercent%.
+                Current settings: themeMode=${currentSettings.themeMode}, iconStyle=${currentSettings.activeIconStyle}, cols=${currentSettings.gridColumns}, scale=${currentSettings.iconScale}.
+                Installed apps (sorted by usage frequency):
                 $appSummary
 
-                Alege cel mai potrivit stil, culori, grilă, dock (max 4 pkg exacte) și aplicații principale (max 12 pkg exacte).
-                Folosește EXCLUSIV pachete existente `pkg=` din listă.
+                Choose the best style, colors, grid, dock (max 4 exact pkg), and main apps (max 12 exact pkg).
+                Use ONLY existing `pkg=` values from the list.
             """.trimIndent()
 
             val rawOutput = if (personalApiKey.isNotBlank()) {
@@ -834,14 +877,16 @@ class GeminiAiService {
 
     suspend fun askQuickQuestion(
         question: String,
-        personalApiKey: String = ""
+        personalApiKey: String = "",
+        langCode: String = "RO"
     ): Result<String> {
         val cleanQ = question.trim().take(320)
+        val langName = targetLanguageInstruction(langCode)
         if (cleanQ.isBlank()) {
-            return Result.failure(IllegalArgumentException("Scrie o întrebare pentru Gemini AI."))
+            return Result.failure(IllegalArgumentException("Enter a question for Gemini AI."))
         }
         return try {
-            val prompt = "Răspunde clar, concis (maxim 3 propoziții) și util în limba română la întrebarea utilizatorului:\n$cleanQ"
+            val prompt = "Answer clearly, concisely (max 3 sentences), and helpfully in $langName to the user's question:\n$cleanQ"
             val answer = if (personalApiKey.isNotBlank()) {
                 callAiStudioDirect(
                     apiKey = personalApiKey,

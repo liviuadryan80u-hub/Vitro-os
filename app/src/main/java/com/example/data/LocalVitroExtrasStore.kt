@@ -69,6 +69,7 @@ class LocalVitroExtrasStore(private val context: Context) {
     private val keyAppLanguage = stringPreferencesKey("app_language_code")
     private val keyOnboardingCompleted = booleanPreferencesKey("onboarding_completed_v19")
     private val keyAutoEcoOnBatterySaver = booleanPreferencesKey("auto_eco_battery_saver")
+    private val keySmartInsightLang = stringPreferencesKey("smart_insight_lang")
 
     val extrasFlow: Flow<VitroExtrasState> = context.vitroExtrasDataStore.data.map { prefs ->
         VitroExtrasState(
@@ -107,13 +108,19 @@ class LocalVitroExtrasStore(private val context: Context) {
             autoThemeFromWallpaper = prefs[keyAutoThemeFromWallpaper] ?: true,
             appLanguage = prefs[keyAppLanguage].orEmpty().ifBlank { "SYSTEM" },
             onboardingCompleted = prefs[keyOnboardingCompleted] ?: false,
-            autoEcoOnBatterySaver = prefs[keyAutoEcoOnBatterySaver] ?: true
+            autoEcoOnBatterySaver = prefs[keyAutoEcoOnBatterySaver] ?: true,
+            smartInsightLang = prefs[keySmartInsightLang].orEmpty()
         )
     }
 
     suspend fun setAppLanguage(code: String) {
         val safe = if (code in listOf("SYSTEM", "RO", "EN", "ES", "FR", "DE", "IT")) code else "SYSTEM"
         context.vitroExtrasDataStore.edit { it[keyAppLanguage] = safe }
+    }
+
+    suspend fun setSmartInsightLang(langCode: String) {
+        val clean = langCode.trim().uppercase().take(8)
+        context.vitroExtrasDataStore.edit { it[keySmartInsightLang] = clean }
     }
 
     suspend fun setOnboardingCompleted(done: Boolean) {

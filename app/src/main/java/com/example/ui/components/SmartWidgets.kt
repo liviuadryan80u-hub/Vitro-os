@@ -397,6 +397,7 @@ fun SmartWidgetStack(
     onOpenNotificationApp: (String) -> Unit,
     onGrantNotificationAccess: () -> Unit,
     compactScale: Float = 1.0f,
+    insightLangCode: String = "",
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
@@ -479,7 +480,8 @@ fun SmartWidgetStack(
                             aiError = aiError,
                             onRefreshAi = onRefreshAi,
                             onLocalSort = onLocalSort,
-                            onLaunchApp = onLaunchApp
+                            onLaunchApp = onLaunchApp,
+                            insightLangCode = insightLangCode
                         )
                         1 -> LiveNotificationsWidgetBody(
                             notifications = notifications,
@@ -538,10 +540,13 @@ private fun AiFocusWidgetBody(
     aiError: String?,
     onRefreshAi: () -> Unit,
     onLocalSort: () -> Unit,
-    onLaunchApp: (InstalledApp) -> Unit
+    onLaunchApp: (InstalledApp) -> Unit,
+    insightLangCode: String = ""
 ) {
     val glass = LocalGlassConfig.current
     val strings = LocalVitroStrings.current
+    val effectiveInsightLang = insightLangCode.ifBlank { "RO" }
+    val insightMatchesLanguage = insight != null && effectiveInsightLang.equals(strings.langCode, ignoreCase = true)
     val primaryInk = if (glass.isDarkGlass) Color(0xFFF8FAFC) else Color(0xFF040914)
     val secondaryInk = if (glass.isDarkGlass) Color(0xFFE2E8F0) else Color(0xFF1E293B)
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -573,7 +578,7 @@ private fun AiFocusWidgetBody(
                     text = when {
                         aiLoading -> strings.aiAnalyzing
                         !aiError.isNullOrBlank() -> strings.localSortReady
-                        insight != null -> insight.headline
+                        insightMatchesLanguage -> insight!!.headline
                         else -> strings.aiReadyTitle
                     },
                     style = MaterialTheme.typography.titleMedium,
@@ -584,7 +589,7 @@ private fun AiFocusWidgetBody(
                 Text(
                     text = when {
                         !aiError.isNullOrBlank() -> aiError
-                        insight != null -> insight.summary
+                        insightMatchesLanguage -> insight!!.summary
                         else -> strings.aiReadySubtitle
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -656,7 +661,7 @@ private fun AiFocusWidgetBody(
                     )
                 }
             }
-        } else if (insight != null && aiError.isNullOrBlank()) {
+        } else if (insightMatchesLanguage && aiError.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier
