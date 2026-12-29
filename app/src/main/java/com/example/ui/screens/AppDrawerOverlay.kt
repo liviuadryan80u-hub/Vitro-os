@@ -75,9 +75,11 @@ import com.example.data.getAppCheckDebugToken
 import com.example.launcher.InstalledApp
 import com.example.ui.components.AppIconItem
 import com.example.ui.components.StyledAppIcon
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalInsideOverlay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -122,8 +124,9 @@ fun AppDrawerOverlay(
 
     val byPkg = remember(visibleApps) { visibleApps.associateBy { it.packageName } }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LiquidGlassBackdrop(darkenForOverlay = true)
+    CompositionLocalProvider(LocalInsideOverlay provides true) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            LiquidGlassBackdrop(darkenForOverlay = true)
 
         Column(
             modifier = Modifier
@@ -353,7 +356,7 @@ fun AppDrawerOverlay(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)
                 ) {
                     items(sortedApps, key = { it.packageName }) { app ->
                         AppIconItem(
@@ -369,6 +372,7 @@ fun AppDrawerOverlay(
                     }
                 }
             }
+        }
         }
     }
 

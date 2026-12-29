@@ -502,8 +502,8 @@ private fun WidgetTabChip(
             .clip(RoundedCornerShape(50))
             .background(
                 when {
-                    selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.24f else 0.16f)
-                    !glass.isDarkGlass -> Color.White.copy(alpha = 0.45f)
+                    selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.24f else 0.14f)
+                    !glass.isDarkGlass -> Color.White.copy(alpha = 0.22f)
                     else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
                 }
             )
@@ -601,7 +601,7 @@ private fun AiFocusWidgetBody(
                             .clip(RoundedCornerShape(14.dp))
                             .background(
                                 if (glass.isDarkGlass) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-                                else Color.White.copy(alpha = 0.48f)
+                                else Color.White.copy(alpha = 0.24f)
                             )
                             .clickable { onLaunchApp(app) }
                             .padding(6.dp),

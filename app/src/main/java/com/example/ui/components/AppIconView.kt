@@ -51,6 +51,7 @@ import com.example.data.IconStyle
 import com.example.launcher.InstalledApp
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalInsideOverlay
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -145,11 +146,12 @@ fun AppIconItem(
 
         if (showLabel) {
             Spacer(Modifier.height(4.dp))
-            val useLightText = glass.useLightTextOnWallpaper
+            val insideOverlay = LocalInsideOverlay.current
+            val useLightText = if (insideOverlay) glass.isDarkGlass else glass.useLightTextOnWallpaper
             val labelShadow = Shadow(
-                color = if (useLightText) Color.Black.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.78f),
+                color = if (useLightText) Color.Black.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.65f),
                 offset = Offset(0f, 1.5f),
-                blurRadius = 6f
+                blurRadius = 5f
             )
             Text(
                 text = app.label,
@@ -236,9 +238,9 @@ fun StyledAppIcon(
                 )
             }
         } else {
-            val topA = if (glass.useLightTextOnWallpaper) 0.60f else 0.44f
-            val midA = if (glass.useLightTextOnWallpaper) 0.40f else 0.22f
-            val botA = if (glass.useLightTextOnWallpaper) 0.52f else 0.34f
+            val topA = if (glass.useLightTextOnWallpaper) 0.34f else 0.26f
+            val midA = if (glass.useLightTextOnWallpaper) 0.18f else 0.11f
+            val botA = if (glass.useLightTextOnWallpaper) 0.28f else 0.20f
             Brush.linearGradient(
                 colors = listOf(
                     Color.White.copy(alpha = topA),

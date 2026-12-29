@@ -115,8 +115,8 @@ fun GlassPillBar(
 
     GlassSurface(
         shape = RoundedCornerShape(50),
-        elevatedAlphaBoost = if (expanded) 0.14f else 0.08f,
-        tintColor = if (glass.isDarkGlass) glass.accent.copy(alpha = 0.26f) else androidx.compose.ui.graphics.Color.White,
+        elevatedAlphaBoost = if (expanded) 0.10f else if (glass.isDarkGlass) 0.08f else 0.02f,
+        tintColor = if (glass.isDarkGlass) glass.accent.copy(alpha = 0.26f) else null,
         modifier = modifier
             .widthIn(max = 216.dp)
             .clickable(onClick = onToggleExpanded)

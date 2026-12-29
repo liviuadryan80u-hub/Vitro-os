@@ -24,7 +24,7 @@ val CyanCrystal = Color(0xFF0E7490)
 val TealFresh = Color(0xFF047857)
 val CoralSoft = Color(0xFFBE123C)
 val DayTextPrimary = Color(0xFF0B1220)
-val DayTextSecondary = Color(0xFF1E293B)
+val DayTextSecondary = Color(0xFF141E30)
 val DayOutline = Color(0x99FFFFFF)
 
 // Liquid Glass Overlay Helpers

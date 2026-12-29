@@ -40,6 +40,7 @@ data class GlassVisualConfig(
 }
 
 val LocalGlassConfig = staticCompositionLocalOf { GlassVisualConfig() }
+val LocalInsideOverlay = staticCompositionLocalOf { false }
 
 private val VitroShapes = Shapes(
     small = RoundedCornerShape(14.dp),
@@ -51,7 +52,7 @@ private val VitroShapes = Shapes(
 fun VitroOSTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     accentColor: Color = if (darkTheme) CyanGlow else CobaltGlacial,
-    glassOpacity: Float = if (darkTheme) 0.44f else 0.62f,
+    glassOpacity: Float = if (darkTheme) 0.44f else 0.34f,
     blurIntensity: Int = 18,
     batterySaverGlass: Boolean = false,
     backdropPreset: String = "AUTO",

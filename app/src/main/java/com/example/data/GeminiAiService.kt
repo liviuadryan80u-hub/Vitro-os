@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "VitroGeminiAi"
 private const val PRIMARY_TIMEOUT_MS = 30_000L
 private const val FALLBACK_TIMEOUT_MS = 45_000L
-private val AI_STUDIO_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+private val AI_STUDIO_MODELS = listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-2.0-flash")
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -344,7 +344,9 @@ class GeminiAiService {
                     }
                     if (supportsGen && name.startsWith("gemini-") &&
                         "embedding" !in name && "imagen" !in name && "veo" !in name &&
-                        "tts" !in name && "robotics" !in name && "computer-use" !in name
+                        "tts" !in name && "robotics" !in name && "computer-use" !in name &&
+                        "image" !in name && "audio" !in name && "live" !in name && "customtools" !in name &&
+                        "exp" !in name
                     ) {
                         add(name)
                     }
@@ -353,7 +355,8 @@ class GeminiAiService {
             val sorted = all.sortedWith(
                 compareByDescending<String> { it == "gemini-2.5-flash-lite" }
                     .thenByDescending { it == "gemini-2.5-flash" }
-                    .thenByDescending { "flash" in it && "thinking" !in it && "exp" !in it }
+                    .thenByDescending { it == "gemini-2.0-flash-lite" }
+                    .thenByDescending { "flash" in it && "thinking" !in it && "preview" !in it }
                     .thenByDescending { "flash" in it }
                     .thenByDescending { it }
             )
@@ -486,7 +489,7 @@ class GeminiAiService {
             return null
         }
 
-        for (modelName in baseModels.take(3)) {
+        for (modelName in baseModels.take(4)) {
             tryModel(modelName)?.let { return@withContext it }
         }
         throw lastError ?: IllegalStateException("Nu s-a putut obține un răspuns de la Gemini API.")
@@ -502,20 +505,37 @@ class GeminiAiService {
                 val liveModels = withContext(Dispatchers.IO) {
                     discoverAiStudioModels(clean, verifyHttpClient)
                 }
-                val reply = callAiStudioDirect(
-                    apiKey = clean,
-                    prompt = "Răspunde doar: OK",
-                    responseSchema = null,
-                    maxTokens = 8,
-                    client = verifyHttpClient
-                )
                 val activeModel = liveModels.firstOrNull() ?: AI_STUDIO_MODELS.first()
-                if (reply.isNotBlank()) {
-                    Result.success("Cheie Google AI Studio conectată! ($activeModel)")
-                } else if (liveModels.isNotEmpty()) {
-                    Result.success("Cheie validată! ($activeModel pregătit)")
-                } else {
-                    Result.failure(IllegalStateException("Răspuns gol de la Gemini API."))
+                try {
+                    val reply = callAiStudioDirect(
+                        apiKey = clean,
+                        prompt = "Răspunde doar: OK",
+                        responseSchema = null,
+                        maxTokens = 8,
+                        client = verifyHttpClient
+                    )
+                    if (reply.isNotBlank()) {
+                        Result.success("Cheie Google AI Studio conectată! ($activeModel)")
+                    } else if (liveModels.isNotEmpty()) {
+                        Result.success("Cheie validată și salvată! ($activeModel pregătit)")
+                    } else {
+                        Result.failure(IllegalStateException("Răspuns gol de la Gemini API."))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IllegalArgumentException) {
+                    throw e
+                } catch (e: SecurityException) {
+                    throw e
+                } catch (e: Exception) {
+                    // discoverAiStudioModels already returned 200 OK with valid models, meaning the key is authentic;
+                    // if generateContent hit a temporary 429 rate-limit/quota throttle, still save the valid key!
+                    val msg = e.localizedMessage.orEmpty().lowercase()
+                    if (liveModels.isNotEmpty() && ("limita" in msg || "429" in msg || "quota" in msg || "ocupat" in msg)) {
+                        Result.success("Cheie validată și salvată! ($activeModel • cota Google e temporar ocupată, reîncearcă acțiunea AI în ~30 sec.)")
+                    } else {
+                        throw e
+                    }
                 }
             }
         } catch (e: TimeoutCancellationException) {

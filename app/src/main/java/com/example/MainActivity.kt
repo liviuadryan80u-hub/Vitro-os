@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.credentials.CredentialManager
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -59,6 +63,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.PrivateVaultScreen
 import com.example.ui.screens.SettingsSheet
 import com.example.ui.theme.LiquidGlassBackdrop
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.VitroOSTheme
 import com.example.ui.theme.parseHexColor
 import com.example.viewmodel.ActiveOverlay
@@ -285,6 +290,20 @@ private fun VitroLauncherHost(
         customWallpaperIsDark = extras.customWallpaperIsDark,
         wallpaperDimAlpha = extras.wallpaperDimAlpha
     ) {
+        val glass = LocalGlassConfig.current
+        val view = LocalView.current
+        val lightSystemBars = when (overlay) {
+            ActiveOverlay.NONE -> !glass.useLightTextOnWallpaper
+            else -> !darkTheme
+        }
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = lightSystemBars
+                controller.isAppearanceLightNavigationBars = lightSystemBars
+            }
+        }
         Box(modifier = Modifier.fillMaxSize()) {
             LiquidGlassBackdrop()
 

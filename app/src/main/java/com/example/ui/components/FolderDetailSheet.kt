@@ -53,7 +53,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalInsideOverlay
 import com.example.ui.theme.parseHexColor
 
 private val folderAccentPalette = listOf("#38BDF8", "#60A5FA", "#A78BFA", "#34D399", "#FB7185", "#FB923C", "#FBBF24")
@@ -85,6 +87,7 @@ fun FolderDetailSheet(
     var filterQuery by remember { mutableStateOf("") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
+        CompositionLocalProvider(LocalInsideOverlay provides true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -313,6 +316,7 @@ fun FolderDetailSheet(
                     }
                 }
             }
+        }
         }
     }
 }

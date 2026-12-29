@@ -595,14 +595,14 @@ fun HomeScreen(
                 }
 
                 val topActionBg = if (glass.isDarkGlass) {
-                    GlassFillNight.copy(alpha = 0.72f)
+                    GlassFillNight.copy(alpha = 0.68f)
                 } else {
-                    Color.White.copy(alpha = if (glass.useLightTextOnWallpaper) 0.56f else 0.42f)
+                    Color.White.copy(alpha = if (glass.useLightTextOnWallpaper) 0.36f else 0.24f)
                 }
                 val topActionBorder = if (glass.isDarkGlass) {
                     Color.White.copy(alpha = 0.22f)
                 } else {
-                    Color.White.copy(alpha = 0.88f)
+                    Color.White.copy(alpha = 0.78f)
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1086,7 +1086,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .testTag("home_dock_surface"),
                     shape = RoundedCornerShape(26.dp),
-                    elevatedAlphaBoost = 0.14f
+                    elevatedAlphaBoost = if (glass.isDarkGlass) 0.14f else 0.04f
                 ) {
                     Row(
                         modifier = Modifier

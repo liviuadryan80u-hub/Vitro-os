@@ -90,12 +90,14 @@ class AppDiscoveryManager(private val context: Context) {
     private fun Drawable.extractGlassIcons(targetPx: Int): GlassIconSet? {
         return try {
             val fullBmp = renderDrawableBitmap(targetPx) ?: return null
-            val fgRaw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && this is AdaptiveIconDrawable) {
-                foreground?.renderAdaptiveLayerBitmap(targetPx) ?: stripEdgeWhiteBackground(fullBmp)
+            val isAdaptive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && this is AdaptiveIconDrawable
+            val fgBmp = if (isAdaptive) {
+                val rawAdaptive = (this as AdaptiveIconDrawable).foreground?.renderAdaptiveLayerBitmap(targetPx)
+                if (rawAdaptive != null && hasEnoughOpaquePixels(rawAdaptive, 0.06f)) rawAdaptive else fullBmp
             } else {
-                stripEdgeWhiteBackground(fullBmp)
+                val stripped = stripEdgeWhiteBackground(fullBmp)
+                if (hasEnoughOpaquePixels(stripped, 0.08f)) stripped else fullBmp
             }
-            val fgBmp = stripEdgeWhiteBackground(fgRaw)
             val monoBmp = toFrostedMonochromeBitmap(fgBmp)
             GlassIconSet(
                 full = fullBmp.asImageBitmap(),
@@ -108,10 +110,27 @@ class AppDiscoveryManager(private val context: Context) {
         }
     }
 
-    private fun isMostlyLightBitmap(src: Bitmap): Boolean {
+    private fun hasEnoughOpaquePixels(src: Bitmap, minRatio: Float): Boolean {
         val w = src.width
         val h = src.height
         if (w <= 0 || h <= 0) return false
+        val pixels = IntArray(w * h)
+        src.getPixels(pixels, 0, w, 0, 0, w, h)
+        var opaqueCount = 0
+        var total = 0
+        var i = 0
+        while (i < pixels.size) {
+            total++
+            if (((pixels[i] ushr 24) and 0xFF) > 40) opaqueCount++
+            i += 4
+        }
+        return total > 0 && (opaqueCount.toFloat() / total.toFloat()) >= minRatio
+    }
+
+    private fun isMostlyLightBitmap(src: Bitmap): Boolean {
+        val w = src.width
+        val h = src.height
+        if (w <= 0 || h <= 0) return true
         val pixels = IntArray(w * h)
         src.getPixels(pixels, 0, w, 0, 0, w, h)
         var opaqueCount = 0
@@ -126,11 +145,12 @@ class AppDiscoveryManager(private val context: Context) {
                 val g = (c ushr 8) and 0xFF
                 val b = c and 0xFF
                 val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-                if (lum > 0.78f) lightCount++
+                if (lum > 0.72f) lightCount++
             }
             i += 3
         }
-        return opaqueCount > 0 && (lightCount.toFloat() / opaqueCount.toFloat()) > 0.72f
+        if (opaqueCount == 0) return true
+        return (lightCount.toFloat() / opaqueCount.toFloat()) > 0.54f
     }
 
     private fun Drawable.renderDrawableBitmap(targetPx: Int): Bitmap? {
