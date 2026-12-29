@@ -1384,7 +1384,7 @@ fun SettingsSheet(
                                         Text("Resetează la setările implicite")
                                     }
                                     Text(
-                                        text = "VitroOS v1.8.6 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.8.7 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

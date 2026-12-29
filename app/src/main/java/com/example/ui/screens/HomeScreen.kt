@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -33,7 +34,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -800,16 +803,27 @@ fun HomeScreen(
                                                 }
                                             } else null
                                         ) {
-                                            NativeAppWidgetCard(
-                                                widgetIds = homeWidgets,
-                                                onWidgetAdded = onWidgetAdded,
-                                                onWidgetRemoved = onWidgetRemoved,
-                                                widgetHeights = extras.nativeWidgetHeights,
-                                                homeWidgetIds = extras.nativeWidgetIdsOnHome,
-                                                onSetWidgetHeight = onSetWidgetHeight,
-                                                onTogglePinHome = onToggleWidgetHome,
-                                                showHeader = editHomeMode
-                                            )
+                                            Box(
+                                                modifier = if (homeWidgets.size > 1) {
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .heightIn(max = 340.dp)
+                                                        .verticalScroll(rememberScrollState())
+                                                } else {
+                                                    Modifier.fillMaxWidth()
+                                                }
+                                            ) {
+                                                NativeAppWidgetCard(
+                                                    widgetIds = homeWidgets,
+                                                    onWidgetAdded = onWidgetAdded,
+                                                    onWidgetRemoved = onWidgetRemoved,
+                                                    widgetHeights = extras.nativeWidgetHeights,
+                                                    homeWidgetIds = extras.nativeWidgetIdsOnHome,
+                                                    onSetWidgetHeight = onSetWidgetHeight,
+                                                    onTogglePinHome = onToggleWidgetHome,
+                                                    showHeader = editHomeMode
+                                                )
+                                            }
                                         }
                                     }
 

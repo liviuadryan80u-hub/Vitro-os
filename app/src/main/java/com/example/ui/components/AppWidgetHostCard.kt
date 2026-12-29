@@ -258,7 +258,10 @@ fun NativeAppWidgetCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Widgets, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Widgeturi Android", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = if (widgetIds.isEmpty()) "Widgeturi Android" else "Widgeturi (${widgetIds.size})",
+                            style = MaterialTheme.typography.titleMedium
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (widgetIds.isNotEmpty()) {
@@ -394,51 +397,61 @@ fun NativeAppWidgetCard(
                             )
 
                             AnimatedVisibility(visible = showHeader && editingWidgets) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 4.dp, start = 4.dp, end = 2.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .padding(top = 6.dp, start = 6.dp, end = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text(
-                                        text = "${info.loadLabel(context.packageManager)} • ${heightInt}dp",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Slider(
-                                            value = heightInt.toFloat(),
-                                            onValueChange = { onSetWidgetHeight(widgetId, it.toInt()) },
-                                            valueRange = 84f..360f,
-                                            modifier = Modifier
-                                                .width(120.dp)
-                                                .testTag("widget_height_slider_$widgetId")
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${info.loadLabel(context.packageManager)} • ${heightInt}dp",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
-                                        IconButton(
-                                            onClick = { onTogglePinHome(widgetId) },
-                                            modifier = Modifier.testTag("widget_pin_home_$widgetId")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PushPin,
-                                                contentDescription = if (pinnedHome) "Scoate widgetul de pe Home" else "Afișează widgetul pe Home",
-                                                tint = if (pinnedHome) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                cleanupId(widgetId)
-                                                onWidgetRemoved(widgetId)
-                                            },
-                                            modifier = Modifier.testTag("widget_remove_$widgetId")
-                                        ) {
-                                            Icon(Icons.Rounded.Close, contentDescription = "Elimină widget", modifier = Modifier.size(18.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(
+                                                onClick = { onTogglePinHome(widgetId) },
+                                                modifier = Modifier.testTag("widget_pin_home_$widgetId")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.PushPin,
+                                                    contentDescription = if (pinnedHome) "Scoate widgetul de pe Home" else "Afișează widgetul pe Home",
+                                                    tint = if (pinnedHome) glass.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    cleanupId(widgetId)
+                                                    onWidgetRemoved(widgetId)
+                                                },
+                                                modifier = Modifier.testTag("widget_remove_$widgetId")
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Close,
+                                                    contentDescription = "Elimină widget",
+                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                         }
                                     }
+                                    Slider(
+                                        value = heightInt.toFloat(),
+                                        onValueChange = { onSetWidgetHeight(widgetId, it.toInt()) },
+                                        valueRange = 84f..360f,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("widget_height_slider_$widgetId")
+                                    )
                                 }
                             }
                         }

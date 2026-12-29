@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
+const val MAX_NATIVE_WIDGETS = 16
+const val MAX_HOME_NATIVE_WIDGETS = 8
+
 private val Context.vitroExtrasDataStore by preferencesDataStore(name = "vitro_extras_v12")
 
 /**
@@ -185,7 +188,7 @@ class LocalVitroExtrasStore(private val context: Context) {
         context.vitroExtrasDataStore.edit { prefs ->
             val list = parseIntList(prefs[keyNativeWidgets].orEmpty()).toMutableList()
             if (widgetId !in list) list.add(widgetId)
-            prefs[keyNativeWidgets] = JSONArray(list.take(6)).toString()
+            prefs[keyNativeWidgets] = JSONArray(list.take(MAX_NATIVE_WIDGETS)).toString()
         }
     }
 
@@ -200,15 +203,20 @@ class LocalVitroExtrasStore(private val context: Context) {
         }
     }
 
-    suspend fun toggleWidgetOnHome(widgetId: Int) {
+    suspend fun toggleWidgetOnHome(widgetId: Int): Boolean {
+        var added = false
         context.vitroExtrasDataStore.edit { prefs ->
             val homeList = parseIntList(prefs[keyNativeWidgetsHome].orEmpty()).toMutableList()
-            if (widgetId in homeList) homeList.remove(widgetId) else {
-                if (homeList.size >= 2) homeList.removeAt(0)
+            if (widgetId in homeList) {
+                homeList.remove(widgetId)
+                added = false
+            } else if (homeList.size < MAX_HOME_NATIVE_WIDGETS) {
                 homeList.add(widgetId)
+                added = true
             }
             prefs[keyNativeWidgetsHome] = JSONArray(homeList).toString()
         }
+        return added
     }
 
     suspend fun resizeNativeWidget(widgetId: Int, deltaDp: Int) {

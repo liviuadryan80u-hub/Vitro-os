@@ -449,7 +449,12 @@ class LauncherViewModel(
 
     fun toggleWidgetOnHome(widgetId: Int) {
         viewModelScope.launch {
-            val wasPinned = widgetId in extrasState.value.nativeWidgetIdsOnHome
+            val currentHome = extrasState.value.nativeWidgetIdsOnHome
+            val wasPinned = widgetId in currentHome
+            if (!wasPinned && currentHome.size >= com.example.data.MAX_HOME_NATIVE_WIDGETS) {
+                _statusBanner.value = "Poți fixa maximum ${com.example.data.MAX_HOME_NATIVE_WIDGETS} widgeturi pe ecranul Home."
+                return@launch
+            }
             extrasStore.toggleWidgetOnHome(widgetId)
             _statusBanner.value = if (wasPinned) "Widget scos de pe Home." else "Widget fixat pe Home!"
         }
