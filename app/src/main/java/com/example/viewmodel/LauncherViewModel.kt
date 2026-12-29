@@ -1515,12 +1515,157 @@ class LauncherViewModel(
     fun clearHomeSlot(
         pageIndex: Int,
         slotIndex: Int,
-        seededPages: List<List<String>>
+        seededPages: List<List<String>>,
+        removedMessage: String = "Eliminată de pe ecranul Home."
     ) {
         val mutable = seededPages.mapIndexed { idx, list -> idx to list.toMutableList() }.toMap().toMutableMap()
         val pageList = mutable[pageIndex] ?: return
         if (slotIndex !in pageList.indices) return
+        val removedPkg = pageList[slotIndex]
         pageList[slotIndex] = ""
+        if (removedPkg.isNotBlank()) {
+            val current = effectiveSettings()
+            val stillPlaced = mutable.values.any { list -> removedPkg in list }
+            if (!stillPlaced) {
+                val nextPinned = if (current.pinnedPackages.isNotEmpty()) {
+                    current.pinnedPackages.filterNot { it == removedPkg }
+                } else {
+                    mutable.entries.sortedBy { it.key }.flatMap { it.value }.filter { it.isNotBlank() }.distinct()
+                }
+                updateSettings(current.copy(pinnedPackages = nextPinned))
+            }
+        }
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomeGridSlots(mutable)
+            if (removedPkg.isNotBlank()) {
+                _statusBanner.value = removedMessage
+            }
+        }
+    }
+
+    fun removeAppFromHome(
+        packageName: String,
+        seededPages: List<List<String>>,
+        removedMessage: String = "Eliminată de pe ecranul Home."
+    ) {
+        val mutable = seededPages.mapIndexed { idx, list ->
+            idx to list.map { if (it == packageName) "" else it }.toMutableList()
+        }.toMap().toMutableMap()
+        if (mutable.isEmpty()) {
+            mutable[0] = MutableList(20) { "" }
+        }
+        val current = effectiveSettings()
+        val nextPinned = if (current.pinnedPackages.isNotEmpty()) {
+            current.pinnedPackages.filterNot { it == packageName }
+        } else {
+            mutable.entries.sortedBy { it.key }.flatMap { it.value }.filter { it.isNotBlank() }.distinct()
+        }
+        updateSettings(current.copy(pinnedPackages = nextPinned))
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomeGridSlots(mutable)
+            _statusBanner.value = removedMessage
+        }
+    }
+
+    fun addAppToHome(
+        packageName: String,
+        seededPages: List<List<String>>,
+        pinnedMessage: String = "Adăugată pe ecranul Home."
+    ) {
+        val mutable = seededPages.mapIndexed { idx, list -> idx to list.toMutableList() }.toMap().toMutableMap()
+        if (mutable.isEmpty()) {
+            mutable[0] = MutableList(20) { "" }
+        }
+        val alreadyExists = mutable.values.any { packageName in it }
+        var targetPageCount = mutable.size.coerceIn(1, 5)
+        if (!alreadyExists) {
+            var placed = false
+            for (p in mutable.keys.sorted()) {
+                val list = mutable[p] ?: continue
+                val emptyIdx = list.indexOfFirst { it.isBlank() }
+                if (emptyIdx >= 0) {
+                    list[emptyIdx] = packageName
+                    placed = true
+                    break
+                }
+            }
+            if (!placed && mutable.size < 5) {
+                val newPageIdx = mutable.size
+                val newPage = MutableList(24) { "" }
+                newPage[0] = packageName
+                mutable[newPageIdx] = newPage
+                targetPageCount = (newPageIdx + 1).coerceIn(1, 5)
+            } else if (!placed) {
+                val lastKey = mutable.keys.maxOrNull() ?: 0
+                mutable[lastKey]?.add(packageName)
+            }
+        }
+        val current = effectiveSettings()
+        val nextPinned = if (packageName in current.pinnedPackages) current.pinnedPackages else (current.pinnedPackages + packageName).takeLast(40)
+        updateSettings(current.copy(pinnedPackages = nextPinned))
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomePageCount(targetPageCount)
+            extrasStore.setHomeGridSlots(mutable)
+            _statusBanner.value = pinnedMessage
+        }
+    }
+
+    fun moveAppToHomePage(
+        packageName: String,
+        targetPage: Int,
+        seededPages: List<List<String>>,
+        movedPrefix: String = "Mutată pe pagina"
+    ) {
+        val safeTarget = targetPage.coerceIn(0, 4)
+        val mutable = seededPages.mapIndexed { idx, list ->
+            idx to list.map { if (it == packageName) "" else it }.toMutableList()
+        }.toMap().toMutableMap()
+        while (mutable.size <= safeTarget) {
+            val newIdx = mutable.size
+            mutable[newIdx] = MutableList(if (newIdx == 0) 20 else 24) { "" }
+        }
+        val dstList = mutable[safeTarget] ?: return
+        val emptyIdx = dstList.indexOfFirst { it.isBlank() }
+        if (emptyIdx >= 0) {
+            dstList[emptyIdx] = packageName
+        } else {
+            dstList.add(packageName)
+        }
+        val nextPageCount = maxOf(extrasState.value.homePageCount, mutable.size).coerceIn(1, 5)
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomePageCount(nextPageCount)
+            extrasStore.setHomeGridSlots(mutable)
+            _statusBanner.value = "$movedPrefix ${safeTarget + 1}"
+        }
+    }
+
+    fun moveHomeAppOrder(
+        packageName: String,
+        delta: Int,
+        seededPages: List<List<String>>
+    ) {
+        if (delta == 0) return
+        val mutable = seededPages.mapIndexed { idx, list -> idx to list.toMutableList() }.toMap().toMutableMap()
+        val orderedKeys = mutable.keys.sorted()
+        val flatPositions = mutableListOf<Pair<Int, Int>>()
+        orderedKeys.forEach { p ->
+            val list = mutable[p].orEmpty()
+            for (s in list.indices) flatPositions.add(p to s)
+        }
+        val curFlatIdx = flatPositions.indexOfFirst { (p, s) -> mutable[p]?.getOrNull(s) == packageName }
+        if (curFlatIdx == -1) return
+        val targetFlatIdx = (curFlatIdx + delta).coerceIn(0, flatPositions.lastIndex)
+        if (targetFlatIdx == curFlatIdx) return
+        val (fromP, fromS) = flatPositions[curFlatIdx]
+        val (toP, toS) = flatPositions[targetFlatIdx]
+        val srcPkg = mutable[fromP]?.getOrNull(fromS).orEmpty()
+        val dstPkg = mutable[toP]?.getOrNull(toS).orEmpty()
+        mutable[fromP]?.set(fromS, dstPkg)
+        mutable[toP]?.set(toS, srcPkg)
         HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
         viewModelScope.launch {
             extrasStore.setHomeGridSlots(mutable)

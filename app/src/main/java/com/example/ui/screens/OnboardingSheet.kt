@@ -17,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,6 +79,7 @@ import com.example.ui.theme.LocalVitroStrings
  * Compact 3-step Liquid Glass welcome wizard designed for multi-device,
  * multi-Android-version (API 24–37) Beta onboarding.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingSheet(
     appLanguage: String,
@@ -231,15 +234,15 @@ fun OnboardingSheet(
                                         Spacer(Modifier.width(8.dp))
                                         Text(strings.languageTitle, style = MaterialTheme.typography.titleMedium)
                                     }
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         AppLanguage.entries.forEach { lang ->
                                             val sel = AppLanguage.fromCode(appLanguage) == lang
                                             Box(
                                                 modifier = Modifier
-                                                    .weight(1f)
                                                     .minimumInteractiveComponentSize()
                                                     .clip(RoundedCornerShape(14.dp))
                                                     .background(
@@ -252,14 +255,16 @@ fun OnboardingSheet(
                                                         shape = RoundedCornerShape(14.dp)
                                                     )
                                                     .clickable { onSelectLanguage(lang.code) }
-                                                    .padding(vertical = 10.dp)
+                                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                                                     .testTag("onboarding_lang_${lang.code.lowercase()}"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = lang.label,
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = if (sel) glass.accentText else MaterialTheme.colorScheme.onSurface
+                                                    color = if (sel) glass.accentText else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }

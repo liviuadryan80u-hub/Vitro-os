@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.IconStyle
 import com.example.launcher.InstalledApp
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 
 @androidx.compose.runtime.Immutable
 data class HomeDragState(
@@ -150,24 +151,39 @@ fun FreeHomeGrid(
 
                         val dragModifier = when {
                             editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
-                                detectDragGestures(
-                                    onDragStart = { localOffset ->
-                                        val rect = localSlotBounds[slotIdx]
-                                        if (rect != null) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = true)
+                                    val startPos = down.position
+                                    var startedDrag = false
+                                    var lastRootPos = (localSlotBounds[slotIdx]?.topLeft ?: Offset.Zero) + startPos
+
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val ch = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                                        if (ch == null || !ch.pressed) {
+                                            if (!startedDrag && ch?.isConsumed != true) {
+                                                onTapSlotInEdit(pageIndex, slotIdx)
+                                            }
+                                            break
+                                        }
+                                        val dist = (ch.position - startPos).getDistance()
+                                        if (!startedDrag && dist > viewConfiguration.touchSlop) {
+                                            startedDrag = true
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            onStartDrag(pageIndex, slotIdx, app, rect.topLeft + localOffset)
+                                            lastRootPos = (localSlotBounds[slotIdx]?.topLeft ?: Offset.Zero) + ch.position
+                                            onStartDrag(pageIndex, slotIdx, app, lastRootPos)
                                         }
-                                    },
-                                    onDrag = { change, _ ->
-                                        change.consume()
-                                        val rect = localSlotBounds[slotIdx]
-                                        if (rect != null) {
-                                            onUpdateDrag(rect.topLeft + change.position)
+                                        if (startedDrag) {
+                                            val delta = ch.positionChange()
+                                            ch.consume()
+                                            lastRootPos += delta
+                                            onUpdateDrag(lastRootPos)
                                         }
-                                    },
-                                    onDragEnd = { onEndDrag() },
-                                    onDragCancel = { onCancelDrag() }
-                                )
+                                    }
+                                    if (startedDrag) {
+                                        onEndDrag()
+                                    }
+                                }
                             }
                             !editMode && app != null -> Modifier.pointerInput(pageIndex, slotIdx, app.packageName, totalCells) {
                                 awaitEachGesture {
@@ -259,7 +275,7 @@ fun FreeHomeGrid(
                                                 shape = RoundedCornerShape(18.dp)
                                             )
                                             .let { m ->
-                                                if (editMode) m.clickable { onTapSlotInEdit(pageIndex, slotIdx) } else m
+                                                if (editMode && app == null) m.clickable { onTapSlotInEdit(pageIndex, slotIdx) } else m
                                             }
                                     } else {
                                         Modifier
@@ -295,27 +311,33 @@ fun FreeHomeGrid(
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
-                                            .minimumInteractiveComponentSize()
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
-                                            .border(1.dp, glass.accent.copy(alpha = 0.55f), CircleShape)
+                                            .size(48.dp)
                                             .clickable { onClearSlot(pageIndex, slotIdx) }
                                             .testTag("clear_slot_${pageIndex}_$slotIdx"),
-                                        contentAlignment = Alignment.Center
+                                        contentAlignment = Alignment.TopEnd
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = "Scoate de pe Home",
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(13.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(4.dp)
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+                                                .border(1.dp, glass.accent.copy(alpha = 0.65f), CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = LocalVitroStrings.current.removeFromHome,
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
                                     }
                                 }
                             } else if (editMode) {
                                 Icon(
                                     imageVector = Icons.Rounded.Apps,
-                                    contentDescription = "Pune aplicație în căsuță",
+                                    contentDescription = LocalVitroStrings.current.chooseAppForSlotTitle,
                                     tint = if (isDragHover || selectedSlot != null) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -337,6 +359,7 @@ fun AddAppToSlotSheet(
     onDismiss: () -> Unit
 ) {
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     var query by remember { mutableStateOf("") }
     val filtered = remember(apps, query) {
         val q = query.trim().lowercase()
@@ -353,13 +376,13 @@ fun AddAppToSlotSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Alege o aplicație pentru această căsuță",
+                text = strings.chooseAppForSlotTitle,
                 style = MaterialTheme.typography.titleLarge
             )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Caută aplicație…") },
+                placeholder = { Text(strings.searchAppPlaceholder) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = glass.accent) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),

@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -133,6 +135,7 @@ import kotlin.math.abs
 
 private val accentChoices = listOf("#38BDF8", "#60A5FA", "#818CF8", "#34D399", "#FB7185", "#FBBF24", "#22D3EE")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSheet(
     settings: LauncherSettings,
@@ -449,7 +452,7 @@ fun SettingsSheet(
                                 ) {
                                     PermissionActionRow(
                                         icon = Icons.Rounded.Home,
-                                        title = stringResource(R.string.set_default_launcher),
+                                        title = strings.defaultLauncherLabel,
                                         active = false,
                                         onClick = requestSetDefaultLauncher
                                     )
@@ -460,14 +463,14 @@ fun SettingsSheet(
                         item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Presetări vizuale 1-tap", style = MaterialTheme.typography.titleMedium)
+                                    Text(strings.presetsTitle, style = MaterialTheme.typography.titleMedium)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         VisualPresetCard(
                                             title = "Ultra Minimal",
-                                            subtitle = "Aerisit, curat",
+                                            subtitle = strings.presetMinimalSub,
                                             icon = Icons.Rounded.Tune,
                                             colors = listOf(Color(0xFF93C5FD), Color(0xFFE2E8F0)),
                                             tag = "preset_ultra_minimal",
@@ -476,7 +479,7 @@ fun SettingsSheet(
                                         )
                                         VisualPresetCard(
                                             title = "Neon Night",
-                                            subtitle = "Contrast ridicat",
+                                            subtitle = strings.presetNeonSub,
                                             icon = Icons.Rounded.DarkMode,
                                             colors = listOf(Color(0xFF0F172A), Color(0xFF06B6D4)),
                                             tag = "preset_neon_night",
@@ -485,7 +488,7 @@ fun SettingsSheet(
                                         )
                                         VisualPresetCard(
                                             title = "Crystal Day",
-                                            subtitle = "Luminos, clar",
+                                            subtitle = strings.presetCrystalSub,
                                             icon = Icons.Rounded.LightMode,
                                             colors = listOf(Color(0xFFFFFFFF), Color(0xFF38BDF8)),
                                             tag = "preset_crystal_day",
@@ -507,17 +510,17 @@ fun SettingsSheet(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = glass.accent, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Configurează automat după stilul tău", style = MaterialTheme.typography.titleMedium)
+                                        Text(strings.aiPersonalizeTitle, style = MaterialTheme.typography.titleMedium)
                                     }
                                     Text(
-                                        text = "Descrie cum vrei să arate și să funcționeze VitroOS, iar Gemini AI ajustează tema, grila, iconițele și dock-ul după aplicațiile tale folosite.",
+                                        text = strings.aiPersonalizeDesc,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     OutlinedTextField(
                                         value = preferenceInput,
                                         onValueChange = { preferenceInput = it.take(180) },
-                                        placeholder = { Text("Preferințele tale…") },
+                                        placeholder = { Text(strings.aiPreferencePlaceholder) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.fillMaxWidth().testTag("ai_preference_input")
@@ -548,7 +551,7 @@ fun SettingsSheet(
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.weight(1f).testTag("local_preset_button")
                                         ) {
-                                            Text("Preset local", style = MaterialTheme.typography.labelLarge)
+                                            Text(strings.localPresetBtn, style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                     if (!aiPersonalizationError.isNullOrBlank()) {
@@ -629,7 +632,7 @@ fun SettingsSheet(
                         item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Mod Liquid Glass", style = MaterialTheme.typography.titleMedium)
+                                    Text(strings.liquidGlassModeTitle, style = MaterialTheme.typography.titleMedium)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ThemeMode.entries.forEach { mode ->
                                             val sel = settings.themeMode == mode.name
@@ -645,24 +648,24 @@ fun SettingsSheet(
                                                     .padding(vertical = 10.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(mode.labelRo, style = MaterialTheme.typography.labelMedium)
+                                                Text(strings.themeModeLabel(mode.name), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                         }
                                     }
                                     SettingSwitchRow(
-                                        title = "Mod Economic (baterie redusă)",
-                                        subtitle = "Dezactivează blur-ul continuu și reflexia animată",
+                                        title = strings.ecoManualTitle,
+                                        subtitle = strings.ecoManualSub,
                                         checked = settings.batterySaverGlass,
                                         onCheckedChange = { onUpdateSettings(settings.copy(batterySaverGlass = it)) }
                                     )
                                     SettingSwitchRow(
-                                        title = "Teme zilnice automate",
-                                        subtitle = "Schimbă automat paleta Liquid Glass Luni–Duminică",
+                                        title = strings.dailyThemesTitle,
+                                        subtitle = strings.dailyThemesSub,
                                         checked = settings.autoDailyTheme,
                                         onCheckedChange = { onUpdateSettings(settings.copy(autoDailyTheme = it)) }
                                     )
                                     Text(
-                                        text = "Transparență sticlă: ${(todayTheme.glassOpacity * 100).toInt()}%",
+                                        text = "${strings.glassOpacityPrefix}: ${(todayTheme.glassOpacity * 100).toInt()}%",
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                     Slider(
@@ -673,7 +676,7 @@ fun SettingsSheet(
                                         valueRange = 0.15f..0.85f
                                     )
                                     Text(
-                                        text = "Intensitate blur: ${todayTheme.blurIntensity} dp",
+                                        text = "${strings.blurIntensityPrefix}: ${todayTheme.blurIntensity} dp",
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                     Slider(
@@ -694,11 +697,11 @@ fun SettingsSheet(
                                     ) {
                                         Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Alege fundal din galerie")
+                                        Text(strings.pickWallpaperBtn)
                                     }
                                     if (settings.customWallpaperUri.isNotBlank()) {
                                         Text(
-                                            text = "Contrast / întunecare fundal: ${(wallpaperDimAlpha * 100).toInt()}%",
+                                            text = "${strings.wallpaperDimPrefix}: ${(wallpaperDimAlpha * 100).toInt()}%",
                                             style = MaterialTheme.typography.labelLarge
                                         )
                                         Slider(
@@ -708,14 +711,14 @@ fun SettingsSheet(
                                         )
                                     }
                                     SettingSwitchRow(
-                                        title = "Mod Zi / Noapte automat după wallpaper",
-                                        subtitle = "Fundal întunecat → Noapte • Fundal luminos → Zi",
+                                        title = strings.autoThemeWallpaperTitle,
+                                        subtitle = strings.autoThemeWallpaperSub,
                                         checked = autoThemeFromWallpaper,
                                         onCheckedChange = onToggleAutoThemeFromWallpaper
                                     )
                                     SettingSwitchRow(
-                                        title = "Paletă dinamică din wallpaper",
-                                        subtitle = if (dynamicAccentHex.isNotBlank()) "Nuanță detectată: $dynamicAccentHex" else "Extrage automat culoarea dominantă a fundalului",
+                                        title = strings.dynamicPaletteTitle,
+                                        subtitle = if (dynamicAccentHex.isNotBlank()) "${strings.dynamicPaletteSubPrefix}: $dynamicAccentHex" else strings.dynamicPaletteSubEmpty,
                                         checked = useDynamicPalette,
                                         onCheckedChange = onToggleDynamicPalette
                                     )
@@ -734,7 +737,7 @@ fun SettingsSheet(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Rounded.Collections, contentDescription = null, tint = glass.accent, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(8.dp))
-                                            Text("Galerie wallpaper automată", style = MaterialTheme.typography.titleMedium)
+                                            Text(strings.wallpaperPlaylistTitle, style = MaterialTheme.typography.titleMedium)
                                         }
                                         Text(
                                             text = "${wallpaperPlaylistUris.size} img.",
@@ -743,7 +746,7 @@ fun SettingsSheet(
                                         )
                                     }
                                     Text(
-                                        text = "Alege mai multe imagini din galerie, iar VitroOS le schimbă automat la intervalul ales și adaptează modul Zi / Noapte.",
+                                        text = strings.wallpaperPlaylistDesc,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -763,7 +766,7 @@ fun SettingsSheet(
                                         ) {
                                             Icon(Icons.Rounded.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text("Adaugă mai multe", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(strings.addMultipleBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         if (wallpaperPlaylistUris.size >= 2) {
                                             OutlinedButton(
@@ -771,20 +774,20 @@ fun SettingsSheet(
                                                 shape = RoundedCornerShape(14.dp),
                                                 modifier = Modifier.testTag("rotate_wallpaper_now_button")
                                             ) {
-                                                Icon(Icons.Rounded.Shuffle, contentDescription = "Schimbă acum", modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Rounded.Shuffle, contentDescription = strings.nextWallpaperBtn, modifier = Modifier.size(16.dp))
                                                 Spacer(Modifier.width(4.dp))
-                                                Text("Următorul")
+                                                Text(strings.nextWallpaperBtn)
                                             }
                                         }
                                     }
-                                    Text("Interval schimbare automată:", style = MaterialTheme.typography.labelLarge)
+                                    Text(strings.rotationIntervalTitle, style = MaterialTheme.typography.labelLarge)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        listOf(0 to "Oprit", 1 to "1h", 2 to "2h", 3 to "3h", 6 to "6h", 12 to "12h").forEach { (hours, label) ->
+                                        listOf(0 to strings.offLabel, 1 to "1h", 2 to "2h", 3 to "3h", 6 to "6h", 12 to "12h").forEach { (hours, label) ->
                                             val sel = wallpaperRotationIntervalHours == hours
                                             Box(
                                                 modifier = Modifier
@@ -862,7 +865,7 @@ fun SettingsSheet(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "${VitroDefaults.dayLabelsRo[day.dayOfWeek] ?: day.dayOfWeek} • ${day.title}",
+                                            text = "${strings.dayLabel(day.dayOfWeek)} • ${day.title}",
                                             style = MaterialTheme.typography.titleMedium
                                         )
                                         Box(
@@ -906,7 +909,7 @@ fun SettingsSheet(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
-                                                    text = preset.labelRo,
+                                                    text = strings.backdropLabel(preset.name),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = if (sel) glass.accent else MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1,
@@ -928,7 +931,7 @@ fun SettingsSheet(
                                 val previewSize = (50f * settings.iconScale.toFloat()).coerceIn(38f, 64f).dp
                                 GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("Previzualizare live", style = MaterialTheme.typography.titleMedium)
+                                        Text(strings.livePreviewTitle, style = MaterialTheme.typography.titleMedium)
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceEvenly
@@ -954,7 +957,7 @@ fun SettingsSheet(
                         item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("Stil iconițe integrate", style = MaterialTheme.typography.titleMedium)
+                                    Text(strings.iconStyleTitle, style = MaterialTheme.typography.titleMedium)
                                     IconStyle.entries.forEach { style ->
                                         val sel = settings.activeIconStyle == style.name
                                         Row(
@@ -967,19 +970,19 @@ fun SettingsSheet(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(style.labelRo, style = MaterialTheme.typography.bodyLarge)
-                                            if (sel) Text("ACTIV", style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                                            Text(strings.iconStyleLabel(style.name), style = MaterialTheme.typography.bodyLarge)
+                                            if (sel) Text(strings.activeBadge.uppercase(), style = MaterialTheme.typography.labelSmall, color = glass.accent)
                                         }
                                     }
 
-                                    Text("Dimensiune iconițe: ${(settings.iconScale * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+                                    Text("${strings.iconSizePrefix}: ${(settings.iconScale * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
                                     Slider(
                                         value = settings.iconScale.toFloat(),
                                         onValueChange = { onUpdateSettings(settings.copy(iconScale = it.toDouble())) },
                                         valueRange = 0.75f..1.30f
                                     )
 
-                                    Text("Coloane grilă (Home & Sertar)", style = MaterialTheme.typography.labelLarge)
+                                    Text(strings.gridColumnsTitle, style = MaterialTheme.typography.labelLarge)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         listOf(3L, 4L, 5L, 6L).forEach { cols ->
                                             val sel = settings.gridColumns == cols
@@ -1004,7 +1007,7 @@ fun SettingsSheet(
                         item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Pachete de iconițe instalate (ADW/Nova)", style = MaterialTheme.typography.titleMedium)
+                                    Text(strings.iconPacksTitle, style = MaterialTheme.typography.titleMedium)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1014,12 +1017,12 @@ fun SettingsSheet(
                                             .padding(12.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("VitroOS Implicit", style = MaterialTheme.typography.bodyLarge)
-                                        if (settings.iconPackPackage.isBlank()) Text("ACTIV", style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                                        Text(strings.defaultIconPack, style = MaterialTheme.typography.bodyLarge)
+                                        if (settings.iconPackPackage.isBlank()) Text(strings.activeBadge.uppercase(), style = MaterialTheme.typography.labelSmall, color = glass.accent)
                                     }
                                     if (iconPacks.isEmpty()) {
                                         Text(
-                                            text = "Instalează orice pachet ADW/Nova/Lawnchair pentru a-l activa aici instant.",
+                                            text = strings.iconPacksEmptyHint,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1036,7 +1039,7 @@ fun SettingsSheet(
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
                                                 Text(pack.label, style = MaterialTheme.typography.bodyLarge)
-                                                if (sel) Text("ACTIV", style = MaterialTheme.typography.labelSmall, color = glass.accent)
+                                                if (sel) Text(strings.activeBadge.uppercase(), style = MaterialTheme.typography.labelSmall, color = glass.accent)
                                             }
                                         }
                                     }
@@ -1057,8 +1060,8 @@ fun SettingsSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(triggerEnum.labelRo, style = MaterialTheme.typography.titleMedium)
-                                            Text(actionEnum.labelRo, style = MaterialTheme.typography.bodyMedium, color = glass.accent)
+                                            Text(strings.gestureTriggerLabel(triggerEnum.name), style = MaterialTheme.typography.titleMedium)
+                                            Text(strings.gestureActionLabel(actionEnum.name), style = MaterialTheme.typography.bodyMedium, color = glass.accent)
                                         }
                                         Switch(
                                             checked = g.enabled,
@@ -1077,7 +1080,7 @@ fun SettingsSheet(
                                                     .padding(horizontal = 10.dp, vertical = 7.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(act.labelRo, style = MaterialTheme.typography.labelSmall)
+                                                Text(strings.gestureActionLabel(act.name), style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }
@@ -1090,28 +1093,28 @@ fun SettingsSheet(
                         item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Widgeturi & Notificări", style = MaterialTheme.typography.titleMedium)
+                                    Text(strings.widgetsNotifsTitle, style = MaterialTheme.typography.titleMedium)
                                     SettingSwitchRow(
-                                        title = "Widgeturi inteligente pe Home",
-                                        subtitle = "Afișează AI Focus, Notificări Live și Stare Sistem",
+                                        title = strings.showSmartWidgetsTitle,
+                                        subtitle = strings.showSmartWidgetsSub,
                                         checked = settings.showSmartWidgets,
                                         onCheckedChange = { onUpdateSettings(settings.copy(showSmartWidgets = it)) }
                                     )
                                     SettingSwitchRow(
-                                        title = "Badge-uri notificări pe iconițe",
-                                        subtitle = "Afișează numărul alertelor necitite în timp real",
+                                        title = strings.showBadgesTitle,
+                                        subtitle = strings.showBadgesSub,
                                         checked = settings.showNotificationBadges,
                                         onCheckedChange = { onUpdateSettings(settings.copy(showNotificationBadges = it)) }
                                     )
                                     SettingSwitchRow(
-                                        title = "Etichete aplicații pe Home",
-                                        subtitle = "Ascunde numele pentru un aspect minimalist curat",
+                                        title = strings.showHomeLabelsTitle,
+                                        subtitle = strings.showHomeLabelsSub,
                                         checked = settings.showHomeLabels,
                                         onCheckedChange = { onUpdateSettings(settings.copy(showHomeLabels = it)) }
                                     )
                                     SettingSwitchRow(
-                                        title = "Bară căutare pe Home",
-                                        subtitle = "Afișează bara de căutare rapidă deasupra dock-ului",
+                                        title = strings.showSearchBarTitle,
+                                        subtitle = strings.showSearchBarSub,
                                         checked = settings.showSearchBar,
                                         onCheckedChange = { onUpdateSettings(settings.copy(showSearchBar = it)) }
                                     )
@@ -1123,7 +1126,7 @@ fun SettingsSheet(
                             var pageTitleDraft by remember(homePageTitle) { mutableStateOf(homePageTitle) }
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Experiență VitroOS v1.9 Beta", style = MaterialTheme.typography.titleMedium)
+                                    Text(strings.experienceCardTitle, style = MaterialTheme.typography.titleMedium)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.Language, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
@@ -1132,15 +1135,16 @@ fun SettingsSheet(
                                             Text(strings.languageSubtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         AppLanguage.entries.forEach { lang ->
                                             val sel = AppLanguage.fromCode(appLanguage) == lang
                                             Box(
                                                 modifier = Modifier
-                                                    .weight(1f)
+                                                    .minimumInteractiveComponentSize()
                                                     .clip(RoundedCornerShape(12.dp))
                                                     .background(
                                                         if (sel) glass.accent.copy(alpha = if (glass.isDarkGlass) 0.34f else 0.22f)
@@ -1152,14 +1156,16 @@ fun SettingsSheet(
                                                         shape = RoundedCornerShape(12.dp)
                                                     )
                                                     .clickable { onSelectLanguage(lang.code) }
-                                                    .padding(vertical = 10.dp)
+                                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                                                     .testTag("settings_lang_${lang.code.lowercase()}"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = lang.label,
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    color = if (sel) glass.accentText else MaterialTheme.colorScheme.onSurface
+                                                    color = if (sel) glass.accentText else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -1177,20 +1183,20 @@ fun SettingsSheet(
                                         onCheckedChange = onToggleOneHandMode
                                     )
                                     SettingSwitchRow(
-                                        title = "Glass Pill live sus (central)",
-                                        subtitle = "Pastilă compactă sus-centru care apare doar când ai notificări",
+                                        title = strings.showGlassPillTitle,
+                                        subtitle = strings.showGlassPillSub,
                                         checked = showGlassPill,
                                         onCheckedChange = onToggleShowGlassPill
                                     )
                                     SettingSwitchRow(
-                                        title = "Feedback haptic rafinat",
-                                        subtitle = "Micro-vibrații discrete pentru sertar, seif și mod Focus",
+                                        title = strings.hapticsTitle,
+                                        subtitle = strings.hapticsSub,
                                         checked = hapticsEnabled,
                                         onCheckedChange = onToggleHaptics
                                     )
                                     SettingSwitchRow(
-                                        title = "Mod Condus auto (Bluetooth / Mașină)",
-                                        subtitle = "Activează profilul Condus la conectarea audio Bluetooth",
+                                        title = strings.autoDriveTitle,
+                                        subtitle = strings.autoDriveSub,
                                         checked = autoDriveBluetooth,
                                         onCheckedChange = onToggleAutoDriveBluetooth
                                     )
@@ -1201,7 +1207,7 @@ fun SettingsSheet(
                                             pageTitleDraft = clean
                                             onChangeHomePageTitle(clean)
                                         },
-                                        label = { Text("Titlu pagină principală") },
+                                        label = { Text(strings.homeTitleFieldLabel) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.fillMaxWidth().testTag("home_page_title_input")
@@ -1213,22 +1219,22 @@ fun SettingsSheet(
                         item {
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Permisiuni sistem Android", style = MaterialTheme.typography.titleMedium)
+                                    Text(strings.permissionsSectionTitle, style = MaterialTheme.typography.titleMedium)
                                     PermissionActionRow(
                                         icon = Icons.Rounded.Home,
-                                        title = stringResource(R.string.set_default_launcher),
+                                        title = strings.defaultLauncherLabel,
                                         active = deviceStatus.isDefaultLauncher,
                                         onClick = requestSetDefaultLauncher
                                     )
                                     PermissionActionRow(
                                         icon = Icons.Rounded.NotificationsActive,
-                                        title = stringResource(R.string.enable_notifications),
+                                        title = strings.notifAccessLabel,
                                         active = deviceStatus.hasNotificationAccess,
                                         onClick = onOpenNotificationAccess
                                     )
                                     PermissionActionRow(
                                         icon = Icons.Rounded.QueryStats,
-                                        title = stringResource(R.string.enable_usage_stats),
+                                        title = strings.usageAccessLabel,
                                         active = deviceStatus.hasUsageStatsAccess,
                                         onClick = onOpenUsageAccess
                                     )
@@ -1243,7 +1249,7 @@ fun SettingsSheet(
                                         Icon(Icons.Rounded.CloudDone, contentDescription = null, tint = glass.accent)
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("Backup Cloud Firestore", style = MaterialTheme.typography.titleMedium)
+                                            Text(strings.cloudBackupTitle, style = MaterialTheme.typography.titleMedium)
                                             Text(userEmail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
@@ -1253,25 +1259,25 @@ fun SettingsSheet(
                                         colors = ButtonDefaults.buttonColors(containerColor = glass.accent),
                                         modifier = Modifier.fillMaxWidth().testTag("backup_now_button")
                                     ) {
-                                        Text("Sincronizează acum în cloud", style = MaterialTheme.typography.labelLarge)
+                                        Text(strings.syncNowBtn, style = MaterialTheme.typography.labelLarge)
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         OutlinedButton(
-                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.9.json") },
+                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.9.1.json") },
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.weight(1f).testTag("export_backup_button")
                                         ) {
-                                            Text("Export JSON", style = MaterialTheme.typography.labelLarge)
+                                            Text(strings.exportJsonBtn, style = MaterialTheme.typography.labelLarge)
                                         }
                                         OutlinedButton(
                                             onClick = { importBackupLauncher.launch(arrayOf("application/json")) },
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.weight(1f).testTag("import_backup_button")
                                         ) {
-                                            Text("Import JSON", style = MaterialTheme.typography.labelLarge)
+                                            Text(strings.importJsonBtn, style = MaterialTheme.typography.labelLarge)
                                         }
                                     }
                                     OutlinedButton(
@@ -1281,7 +1287,7 @@ fun SettingsSheet(
                                     ) {
                                         Icon(Icons.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.sign_out))
+                                        Text(strings.signOutBtn)
                                     }
                                     var keyDraft by remember(personalGeminiApiKey) { mutableStateOf(personalGeminiApiKey) }
                                     var showKeyPlain by remember { mutableStateOf(false) }
@@ -1301,16 +1307,16 @@ fun SettingsSheet(
                                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                                     Icon(Icons.Rounded.Key, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text("Cheie personală Gemini AI", style = MaterialTheme.typography.titleMedium)
+                                                    Text(strings.personalKeyTitle, style = MaterialTheme.typography.titleMedium)
                                                 }
                                                 Text(
-                                                    text = if (hasSavedKey) "DIRECT ACTIV" else "APP CHECK",
+                                                    text = if (hasSavedKey) strings.activeBadge.uppercase() else "APP CHECK",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = if (hasSavedKey) MaterialTheme.colorScheme.tertiary else glass.accent
                                                 )
                                             }
                                             Text(
-                                                text = "Lipește o cheie gratuită din Google AI Studio (salvată exclusiv local pe telefon, niciodată în cloud/backup) ca Gemini AI să meargă direct în APK.",
+                                                text = strings.personalKeyDesc,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1351,7 +1357,7 @@ fun SettingsSheet(
                                                             color = MaterialTheme.colorScheme.onPrimary
                                                         )
                                                     } else {
-                                                        Text("Testează & Salvează", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                        Text(strings.testAndSaveBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     }
                                                 }
                                                 OutlinedButton(
@@ -1360,7 +1366,7 @@ fun SettingsSheet(
                                                     shape = RoundedCornerShape(12.dp),
                                                     modifier = Modifier.testTag("save_gemini_key_button")
                                                 ) {
-                                                    Text("Salvează")
+                                                    Text(strings.saveBtn)
                                                 }
                                             }
                                             Row(
@@ -1461,7 +1467,7 @@ fun SettingsSheet(
                                             OutlinedButton(
                                                 onClick = {
                                                     val report = buildString {
-                                                        appendLine("VitroOS v1.9.0 Beta (code 21)")
+                                                        appendLine("VitroOS v1.9.1 Beta (code 22)")
                                                         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
                                                         appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                                                         appendLine("Language: $appLanguage")
@@ -1506,10 +1512,10 @@ fun SettingsSheet(
                                     ) {
                                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Resetează la setările implicite")
+                                        Text(strings.resetDefaultsBtn)
                                     }
                                     Text(
-                                        text = "VitroOS v1.9.0 Beta • Liquid Glass Launcher",
+                                        text = "VitroOS v1.9.1 Beta • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1524,8 +1530,8 @@ fun SettingsSheet(
         if (showResetConfirm) {
             AlertDialog(
                 onDismissRequest = { showResetConfirm = false },
-                title = { Text("Resetezi la setările implicite?") },
-                text = { Text("Temele, stilul sticlei, grila și aspectul ecranului Home revin la valorile implicite. Aplicațiile ascunse și cheia Gemini rămân intacte.") },
+                title = { Text(strings.resetDialogTitle) },
+                text = { Text(strings.resetDialogBody) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -1534,12 +1540,12 @@ fun SettingsSheet(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = glass.accent)
                     ) {
-                        Text("Resetează")
+                        Text(strings.resetBtn)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showResetConfirm = false }) {
-                        Text("Anulează")
+                        Text(strings.cancelBtn)
                     }
                 }
             )
@@ -1639,7 +1645,7 @@ private fun PermissionActionRow(
         Spacer(Modifier.width(10.dp))
         Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(
-            text = if (active) "ACTIV" else "SETEAZĂ",
+            text = if (active) LocalVitroStrings.current.activeBadge.uppercase() else LocalVitroStrings.current.setBadge,
             style = MaterialTheme.typography.labelSmall,
             color = if (active) MaterialTheme.colorScheme.tertiary else glass.accent
         )

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 
 /**
  * Clean standard-grid Edit Toolbar shown ONLY while editing Home (zero + / - stepper clutter).
@@ -67,6 +68,7 @@ fun HomeEditToolbar(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -83,7 +85,7 @@ fun HomeEditToolbar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (selectedAppLabel != null) "Mută: $selectedAppLabel" else "Editare ecran Home",
+                    text = if (selectedAppLabel != null) "${strings.movingPrefix}: $selectedAppLabel" else strings.editHomeTitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -96,12 +98,12 @@ fun HomeEditToolbar(
                 ) {
                     MiniCircleIconButton(
                         icon = if (layoutLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                        description = if (layoutLocked) "Deblochează layout" else "Blochează layout",
+                        description = if (layoutLocked) strings.unlockBiometric else strings.lockBiometric,
                         onClick = onToggleLock
                     )
                     MiniCircleIconButton(
                         icon = Icons.Rounded.RestartAlt,
-                        description = "Resetează layout",
+                        description = strings.resetBtn,
                         onClick = onResetLayout,
                         tag = "home_edit_reset_button"
                     )
@@ -117,13 +119,13 @@ fun HomeEditToolbar(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "Gata",
+                            contentDescription = strings.doneBtn,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Gata",
+                            text = strings.doneBtn,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
@@ -131,11 +133,7 @@ fun HomeEditToolbar(
                 }
             }
             Text(
-                text = if (selectedAppLabel != null) {
-                    "Atinge orice căsuță din grilă pentru a muta aplicația acolo."
-                } else {
-                    "Trage aplicațiile oriunde • Trage de marginea de jos pentru mărime"
-                },
+                text = if (selectedAppLabel != null) strings.editHintSelected else strings.editHintNormal,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -148,21 +146,21 @@ fun HomeEditToolbar(
             ) {
                 EditQuickPill(
                     icon = Icons.Rounded.Tune,
-                    label = "Setări",
+                    label = strings.pillSettings,
                     tag = "edit_open_settings_button",
                     onClick = onOpenSettings,
                     modifier = Modifier.weight(1f)
                 )
                 EditQuickPill(
                     icon = Icons.Rounded.Widgets,
-                    label = "Widget",
+                    label = strings.pillWidget,
                     tag = "edit_open_widgets_button",
                     onClick = onOpenWidgets,
                     modifier = Modifier.weight(1f)
                 )
                 EditQuickPill(
                     icon = Icons.Rounded.VisibilityOff,
-                    label = "Fundal",
+                    label = strings.pillWallpaper,
                     tag = "edit_wallpaper_peek_button",
                     onClick = onWallpaperPeek,
                     modifier = Modifier.weight(1f)
@@ -170,7 +168,7 @@ fun HomeEditToolbar(
                 if (canAddPage) {
                     EditQuickPill(
                         icon = Icons.Rounded.Add,
-                        label = "Pagină",
+                        label = strings.pillPage,
                         tag = "edit_add_page_button",
                         onClick = onAddPage,
                         modifier = Modifier.weight(1f)

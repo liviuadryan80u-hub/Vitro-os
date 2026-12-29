@@ -81,6 +81,7 @@ import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalInsideOverlay
+import com.example.ui.theme.LocalVitroStrings
 import kotlinx.coroutines.launch
 
 @Composable
@@ -107,6 +108,7 @@ fun AppDrawerOverlay(
 
     val context = LocalContext.current
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     val iconStyle = IconStyle.fromRaw(settings.activeIconStyle)
@@ -143,7 +145,7 @@ fun AppDrawerOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = stringResource(R.string.drawer_title),
+                    text = strings.drawerTitle,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -154,28 +156,28 @@ fun AppDrawerOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CreateNewFolder,
-                            contentDescription = "Folder nou",
+                            contentDescription = strings.newFolderTitle,
                             tint = glass.accent
                         )
                     }
                     IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("drawer_search_button")) {
                         Icon(
                             imageVector = Icons.Rounded.Search,
-                            contentDescription = "Căutare",
+                            contentDescription = strings.quickSearch,
                             tint = glass.accent
                         )
                     }
                     IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("drawer_settings_button")) {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Setări VitroOS",
+                            contentDescription = strings.quickSettings,
                             tint = glass.accent
                         )
                     }
                     IconButton(onClick = onClose, modifier = Modifier.testTag("drawer_close_button")) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Închide sertarul",
+                            contentDescription = strings.doneBtn,
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
@@ -198,14 +200,14 @@ fun AppDrawerOverlay(
                     onClick = { selectedTab = "SMART" }
                 )
                 DrawerPillButton(
-                    label = "Foldere (${folders.size})",
+                    label = "${strings.drawerFoldersTab} (${folders.size})",
                     selected = selectedTab == "FOLDERS",
                     tag = "drawer_tab_folders",
                     modifier = Modifier.weight(1.15f),
                     onClick = { selectedTab = "FOLDERS" }
                 )
                 DrawerPillButton(
-                    label = "Local",
+                    label = strings.localShortBtn,
                     selected = false,
                     icon = Icons.Rounded.Category,
                     tag = "drawer_local_sort_button",
@@ -281,13 +283,13 @@ fun AppDrawerOverlay(
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
-                                text = "Niciun folder încă",
+                                text = strings.noFoldersYet,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Apasă „Sortează local” pentru grupare instantă offline sau pictograma de folder nou din dreapta sus.",
+                                text = strings.noFoldersHint,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -417,22 +419,23 @@ private fun CreateFolderDialog(
         if (q.isEmpty()) sorted else sorted.filter { it.label.lowercase().contains(q) }
     }
 
+    val strings = LocalVitroStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Folder nou") },
+        title = { Text(strings.newFolderTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nume folder") },
+                    label = { Text(strings.folderNameLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("folder_name_input")
                 )
                 OutlinedTextField(
                     value = filter,
                     onValueChange = { filter = it },
-                    label = { Text("Filtrează aplicații (${selected.size} selectate)") },
+                    label = { Text("${strings.filterAppsLabel} (${selected.size} ${strings.selectedSuffix})") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -486,12 +489,12 @@ private fun CreateFolderDialog(
                 enabled = name.isNotBlank() && selected.isNotEmpty(),
                 modifier = Modifier.testTag("folder_create_confirm")
             ) {
-                Text("Creează")
+                Text(strings.createBtn)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Anulează")
+                Text(strings.cancelBtn)
             }
         }
     )

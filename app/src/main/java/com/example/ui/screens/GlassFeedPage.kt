@@ -72,6 +72,7 @@ import com.example.ui.components.QuickActionsBar
 import com.example.ui.components.StyledAppIcon
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 
 /**
  * Left-side "Glass Feed" pane: Focus Profile switcher, live Mini Media Player,
@@ -118,6 +119,7 @@ fun GlassFeedPage(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     var noteInput by remember { mutableStateOf("") }
 
     Column(
@@ -155,13 +157,13 @@ fun GlassFeedPage(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
-                    contentDescription = "Căutare globală",
+                    contentDescription = strings.quickSearch,
                     tint = glass.accentText,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Caută aplicații sau întreabă Gemini AI…",
+                    text = strings.feedSearchPlaceholder,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
                     maxLines = 1,
@@ -188,9 +190,9 @@ fun GlassFeedPage(
         // Focus Profile selector
         GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.10f) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Mod Focus activ: ${activeProfile.labelRo}", style = MaterialTheme.typography.titleMedium)
+                Text("${strings.focusActivePrefix}: ${strings.focusLabel(activeProfile.name)}", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    activeProfile.descriptionRo,
+                    strings.focusDesc(activeProfile.name),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.84f)
                 )
@@ -231,7 +233,7 @@ fun GlassFeedPage(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = profile.labelRo,
+                                text = strings.focusLabel(profile.name),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (selected) glass.accentText else MaterialTheme.colorScheme.onSurface
                             )
@@ -258,7 +260,7 @@ fun GlassFeedPage(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (mediaState.hasActiveController) mediaState.title else "Nicio redare activă",
+                            text = if (mediaState.hasActiveController) mediaState.title else strings.mediaNoneActive,
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -266,8 +268,8 @@ fun GlassFeedPage(
                         Text(
                             text = when {
                                 mediaState.hasActiveController -> mediaState.artist
-                                !hasNotificationAccess -> "Activează accesul la notificări pentru control media"
-                                else -> "Pornește Spotify / YouTube pentru control rapid"
+                                !hasNotificationAccess -> strings.mediaNeedNotif
+                                else -> strings.mediaHint
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -318,7 +320,7 @@ fun GlassFeedPage(
         // Quick Notes / Mini Todo card
         GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.09f) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Notițe rapide & Mini Todo", style = MaterialTheme.typography.titleMedium)
+                Text(strings.quickNotesTitle, style = MaterialTheme.typography.titleMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -326,7 +328,7 @@ fun GlassFeedPage(
                     OutlinedTextField(
                         value = noteInput,
                         onValueChange = { noteInput = it.take(120) },
-                        placeholder = { Text("Scrie o notiță rapidă...") },
+                        placeholder = { Text(strings.quickNotePlaceholder) },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
@@ -343,12 +345,12 @@ fun GlassFeedPage(
                         },
                         modifier = Modifier.testTag("quick_note_add_button")
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Adaugă notiță", tint = glass.accentText)
+                        Icon(Icons.Rounded.Add, contentDescription = strings.addBtn, tint = glass.accentText)
                     }
                 }
                 if (notes.isEmpty()) {
                     Text(
-                        text = "Nu ai notițe salvate încă.",
+                        text = strings.quickNotesEmpty,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -403,7 +405,7 @@ fun GlassFeedPage(
         if (topApps.isNotEmpty()) {
             GlassSurface(shape = RoundedCornerShape(24.dp), elevatedAlphaBoost = 0.04f) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Cele mai folosite acum", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.topAppsTitle, style = MaterialTheme.typography.titleMedium)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -452,11 +454,11 @@ fun GlassFeedPage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Notifications, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Rezumat notificări (${notifications.size})", style = MaterialTheme.typography.titleMedium)
+                        Text("${strings.notifDigestTitle} (${notifications.size})", style = MaterialTheme.typography.titleMedium)
                     }
                     if (!hasNotificationAccess) {
                         Text(
-                            text = "Activează",
+                            text = strings.enableBadge,
                             style = MaterialTheme.typography.labelLarge,
                             color = glass.accentText,
                             modifier = Modifier
@@ -468,7 +470,7 @@ fun GlassFeedPage(
                 }
                 if (notifications.isEmpty()) {
                     Text(
-                        text = if (hasNotificationAccess) "Totul este curat — nicio alertă nouă." else "Oferă acces la notificări pentru rezumat live.",
+                        text = if (hasNotificationAccess) strings.notifDigestClean else strings.notifDigestNeedPerm,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -70,6 +70,7 @@ import com.example.launcher.LiveNotificationItem
 import com.example.launcher.WeatherState
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,6 +95,7 @@ fun GlassClockHeader(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     var now by remember { mutableStateOf(Date()) }
     var showHourlyForecast by remember { mutableStateOf(false) }
 
@@ -110,8 +112,8 @@ fun GlassClockHeader(
         }
     }
     val timeText = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now) }
-    val dateText = remember(now) {
-        SimpleDateFormat("EEEE, d MMMM", Locale("ro", "RO")).format(now)
+    val dateText = remember(now, strings.localeTag) {
+        SimpleDateFormat("EEEE, d MMMM", Locale.forLanguageTag(strings.localeTag)).format(now)
             .replaceFirstChar { it.uppercase() }
     }
     val textAlignHoriz = when (clockAlignment) {
@@ -272,6 +274,7 @@ private fun ClockWeatherPill(
     onClick: () -> Unit
 ) {
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     GlassSurface(
         shape = RoundedCornerShape(50),
         elevatedAlphaBoost = 0.04f,
@@ -286,16 +289,16 @@ private fun ClockWeatherPill(
         ) {
             Icon(
                 imageVector = if (weatherState.loaded) weatherIconFor(weatherState.weatherCode, weatherState.isDay) else Icons.Rounded.WbSunny,
-                contentDescription = "Vreme live",
+                contentDescription = strings.refreshWeather,
                 tint = glass.accent,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 text = when {
-                    !weatherState.hasPermission -> "Activează meteo live"
-                    weatherState.loading && !weatherState.loaded -> "Se încarcă meteo…"
+                    !weatherState.hasPermission -> strings.activateWeatherLive
+                    weatherState.loading && !weatherState.loaded -> strings.loadingWeather
                     weatherState.loaded -> "${weatherState.currentTempC}°C • ${weatherState.cityName}"
-                    else -> weatherState.error ?: "Actualizează meteo"
+                    else -> weatherState.error ?: strings.refreshWeather
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -366,9 +369,9 @@ private fun BatteryStatusBadge(
                 Spacer(Modifier.width(3.dp))
                 Text(
                     text = when {
-                        deviceStatus.charging -> "ÎNCARCĂ"
-                        batterySaverGlass -> "ECO"
-                        else -> "FLUID"
+                        deviceStatus.charging -> LocalVitroStrings.current.statusCharging
+                        batterySaverGlass -> LocalVitroStrings.current.statusEco
+                        else -> LocalVitroStrings.current.statusFluid
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -432,13 +435,13 @@ fun SmartWidgetStack(
                         )
                         WidgetTabChip(
                             selected = activeTab == 1,
-                            label = if (notifications.isNotEmpty()) "Live (${notifications.size})" else "Live",
+                            label = if (notifications.isNotEmpty()) "${LocalVitroStrings.current.tabLive} (${notifications.size})" else LocalVitroStrings.current.tabLive,
                             tag = "widget_tab_live",
                             onClick = { activeTab = 1 }
                         )
                         WidgetTabChip(
                             selected = activeTab == 2,
-                            label = "Sistem",
+                            label = LocalVitroStrings.current.tabSystemShort,
                             tag = "widget_tab_system",
                             onClick = { activeTab = 2 }
                         )
@@ -538,6 +541,7 @@ private fun AiFocusWidgetBody(
     onLaunchApp: (InstalledApp) -> Unit
 ) {
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     val primaryInk = if (glass.isDarkGlass) Color(0xFFF8FAFC) else Color(0xFF040914)
     val secondaryInk = if (glass.isDarkGlass) Color(0xFFE2E8F0) else Color(0xFF1E293B)
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -567,10 +571,10 @@ private fun AiFocusWidgetBody(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = when {
-                        aiLoading -> "Gemini AI analizează obiceiurile…"
-                        !aiError.isNullOrBlank() -> "Sortare locală disponibilă"
+                        aiLoading -> strings.aiAnalyzing
+                        !aiError.isNullOrBlank() -> strings.localSortReady
                         insight != null -> insight.headline
-                        else -> "Organizare inteligentă pregătită"
+                        else -> strings.aiReadyTitle
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = primaryInk,
@@ -581,7 +585,7 @@ private fun AiFocusWidgetBody(
                     text = when {
                         !aiError.isNullOrBlank() -> aiError
                         insight != null -> insight.summary
-                        else -> "Alege Gemini AI sau „Sortează local” pentru organizare instantă."
+                        else -> strings.aiReadySubtitle
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (!aiError.isNullOrBlank()) {
@@ -646,7 +650,7 @@ private fun AiFocusWidgetBody(
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "Local",
+                        text = strings.localShortBtn,
                         style = MaterialTheme.typography.labelMedium,
                         color = glass.accentText
                     )
@@ -709,12 +713,12 @@ private fun LiveNotificationsWidgetBody(
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Activează notificările în timp real",
+                    text = LocalVitroStrings.current.enableNotifTitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Afișează badge-uri și alerte push live direct pe widget.",
+                    text = LocalVitroStrings.current.enableNotifSubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -724,7 +728,7 @@ private fun LiveNotificationsWidgetBody(
     }
     if (notifications.isEmpty()) {
         Text(
-            text = "Totul este liniștit. Notificările noi vor apărea aici instant.",
+            text = LocalVitroStrings.current.noNotificationsQuiet,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 8.dp)
@@ -782,7 +786,7 @@ private fun SystemPulseWidgetBody(deviceStatus: DeviceStatus) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Baterie & performanță",
+                text = LocalVitroStrings.current.batteryAndPerf,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -806,12 +810,12 @@ private fun SystemPulseWidgetBody(deviceStatus: DeviceStatus) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (deviceStatus.isDefaultLauncher) "Launcher: Activ" else "Launcher: Previzualizare",
+                text = if (deviceStatus.isDefaultLauncher) LocalVitroStrings.current.launcherActive else LocalVitroStrings.current.launcherPreview,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = if (deviceStatus.hasUsageStatsAccess) "Statistici: ON" else "Statistici: Local",
+                text = if (deviceStatus.hasUsageStatsAccess) LocalVitroStrings.current.statsOn else LocalVitroStrings.current.statsLocal,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

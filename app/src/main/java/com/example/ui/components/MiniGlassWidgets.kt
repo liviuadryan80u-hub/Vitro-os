@@ -58,6 +58,7 @@ import com.example.launcher.CountdownEvent
 import com.example.launcher.UsageSummaryItem
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -71,7 +72,7 @@ fun QuickActionsBar(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     GlassSurface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), elevatedAlphaBoost = 0.05f) {
         Row(
             modifier = Modifier
@@ -81,14 +82,14 @@ fun QuickActionsBar(
         ) {
             QuickActionTile(
                 icon = if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
-                label = if (torchOn) "Pornită" else "Lanternă",
+                label = if (torchOn) strings.quickTorchOn else strings.quickTorch,
                 active = torchOn,
                 onClick = onToggleTorch,
                 tag = "quick_action_torch"
             )
-            QuickActionTile(Icons.Rounded.CameraAlt, "Cameră", false, onOpenCamera, "quick_action_camera")
-            QuickActionTile(Icons.Rounded.Search, "Caută", false, onOpenSearch, "quick_action_search")
-            QuickActionTile(Icons.Rounded.Settings, "Setări", false, onOpenSettings, "quick_action_settings")
+            QuickActionTile(Icons.Rounded.CameraAlt, strings.quickCamera, false, onOpenCamera, "quick_action_camera")
+            QuickActionTile(Icons.Rounded.Search, strings.quickSearch, false, onOpenSearch, "quick_action_search")
+            QuickActionTile(Icons.Rounded.Settings, strings.quickSettings, false, onOpenSettings, "quick_action_settings")
         }
     }
 }
@@ -147,6 +148,7 @@ fun MiniGlassWidgetStack(
 ) {
     val context = LocalContext.current
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     val pagerState = rememberPagerState(pageCount = { 3 })
     var hasCalendarPerm by remember { mutableStateOf(CalendarReader.hasPermission(context)) }
     val calPermLauncher = rememberLauncherForActivityResult(
@@ -167,9 +169,9 @@ fun MiniGlassWidgetStack(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val (icon, title) = when (pagerState.currentPage) {
-                    0 -> Icons.Rounded.BarChart to "Screen Time azi"
-                    1 -> Icons.Rounded.CalendarToday to "Calendarul zilei"
-                    else -> Icons.Rounded.Timer to "Numărătoare inversă"
+                    0 -> Icons.Rounded.BarChart to strings.screenTimeTitle
+                    1 -> Icons.Rounded.CalendarToday to strings.calendarTitle
+                    else -> Icons.Rounded.Timer to strings.countdownTitle
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(icon, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
@@ -202,17 +204,17 @@ fun MiniGlassWidgetStack(
                         if (!hasUsageAccess) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "Activează accesul la Statistici de utilizare pentru a vedea minutele petrecute azi per aplicație.",
+                                    strings.screenTimeDesc,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Button(onClick = onGrantUsageAccess) {
-                                    Text("Activează")
+                                    Text(strings.enableBadge)
                                 }
                             }
                         } else if (usageItems.isEmpty()) {
                             Text(
-                                "Nu s-au acumulat încă suficiente date azi.",
+                                strings.screenTimeEmpty,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -241,22 +243,22 @@ fun MiniGlassWidgetStack(
                         if (!hasCalendarPerm) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "Oferă acces la Calendar pentru a vedea evenimentele următoare direct în sticlă.",
+                                    strings.calendarDesc,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Button(onClick = { calPermLauncher.launch(android.Manifest.permission.READ_CALENDAR) }) {
-                                    Text("Activează Calendar")
+                                    Text(strings.calendarEnableBtn)
                                 }
                             }
                         } else if (calendarEvents.isEmpty()) {
                             Text(
-                                "Niciun eveniment în următoarele 7 zile.",
+                                strings.calendarEmpty,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
-                            val fmt = remember { SimpleDateFormat("EEE, d MMM • HH:mm", Locale("ro", "RO")) }
+                            val fmt = remember(strings.localeTag) { SimpleDateFormat("EEE, d MMM • HH:mm", Locale.forLanguageTag(strings.localeTag)) }
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 calendarEvents.take(3).forEach { ev ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -265,7 +267,7 @@ fun MiniGlassWidgetStack(
                                         Column {
                                             Text(ev.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
-                                                if (ev.allDay) "Toată ziua" else fmt.format(Date(ev.startMs)),
+                                                if (ev.allDay) strings.allDay else fmt.format(Date(ev.startMs)),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -282,14 +284,14 @@ fun MiniGlassWidgetStack(
                                 OutlinedTextField(
                                     value = cdTitle,
                                     onValueChange = { cdTitle = it.take(28) },
-                                    placeholder = { Text("Eveniment…") },
+                                    placeholder = { Text(strings.eventPlaceholder) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
                                 OutlinedTextField(
                                     value = cdDays,
                                     onValueChange = { cdDays = it.filter(Char::isDigit).take(3) },
-                                    placeholder = { Text("Zile") },
+                                    placeholder = { Text(strings.daysPlaceholder) },
                                     singleLine = true,
                                     modifier = Modifier.width(68.dp)
                                 )
@@ -302,19 +304,19 @@ fun MiniGlassWidgetStack(
                                         }
                                     }
                                 ) {
-                                    Icon(Icons.Rounded.Add, contentDescription = "Adaugă eveniment", tint = glass.accent)
+                                    Icon(Icons.Rounded.Add, contentDescription = strings.addBtn, tint = glass.accent)
                                 }
                             }
                             if (countdowns.isEmpty()) {
-                                Text("Glisează sus/jos între widgeturi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(strings.swipeWidgetsHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
                                 countdowns.take(2).forEach { cd ->
                                     val daysLeft = ((cd.targetDateMs - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L)
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text(cd.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1)
-                                        Text("în $daysLeft zile", style = MaterialTheme.typography.labelMedium, color = glass.accentText)
+                                        Text("${strings.inDaysPrefix} $daysLeft ${strings.daysSuffix}", style = MaterialTheme.typography.labelMedium, color = glass.accentText)
                                         IconButton(onClick = { onDeleteCountdown(cd.id) }) {
-                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Șterge", modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Rounded.DeleteOutline, contentDescription = strings.deleteBtn, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }

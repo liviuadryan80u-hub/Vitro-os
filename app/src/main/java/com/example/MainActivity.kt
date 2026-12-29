@@ -395,7 +395,9 @@ private fun VitroLauncherHost(
                         onCycleClockAlignment = vm::cycleClockAlignment,
                         onMoveOrSwapHomeSlot = vm::moveOrSwapHomeSlot,
                         onPlaceAppInHomeSlot = vm::placeAppInHomeSlot,
-                        onClearHomeSlot = vm::clearHomeSlot,
+                        onClearHomeSlot = { p, s, pages ->
+                            vm.clearHomeSlot(p, s, pages, vitroStrings.removedFromHomeMsg)
+                        },
                         onAdjustHomePageCount = vm::adjustHomePageCount,
                         onToggleHomeLayoutLocked = vm::toggleHomeLayoutLocked,
                         onResetHomeLayout = vm::resetHomeLayout,
@@ -555,10 +557,30 @@ private fun VitroLauncherHost(
             }
 
             contextMenuApp?.let { app ->
+                val appsByPkg = remember(visibleApps) { visibleApps.associateBy { it.packageName } }
+                val homeAppsForMenu = remember(settings.pinnedPackages, visibleApps) {
+                    val pinned = settings.pinnedPackages.mapNotNull { appsByPkg[it] }
+                    if (pinned.isNotEmpty()) pinned else visibleApps.sortedByDescending { it.habitScore }.take(24)
+                }
+                val menuSlotPages = remember(extras.homeGridSlots, extras.homePageCount, homeAppsForMenu, appsByPkg, settings.gridColumns) {
+                    com.example.ui.screens.computeHomeSlotPages(
+                        savedSlots = extras.homeGridSlots,
+                        homePageCount = extras.homePageCount,
+                        allHomeApps = homeAppsForMenu,
+                        appsByPackage = appsByPkg,
+                        cols = settings.gridColumns.toInt().coerceIn(3, 6)
+                    )
+                }
+                val currentHomePage = remember(app.packageName, menuSlotPages) {
+                    val idx = menuSlotPages.indexOfFirst { app.packageName in it }
+                    if (idx >= 0) idx else null
+                }
                 AppContextMenuSheet(
                     app = app,
                     iconStyle = IconStyle.fromRaw(settings.activeIconStyle),
-                    pinnedHome = app.packageName in settings.pinnedPackages,
+                    pinnedHome = currentHomePage != null,
+                    currentHomePage = currentHomePage,
+                    homePageCount = menuSlotPages.size,
                     inDock = app.packageName in settings.dockPackages,
                     hidden = app.packageName in hiddenSet,
                     locked = app.packageName in lockedSet,
@@ -566,12 +588,21 @@ private fun VitroLauncherHost(
                     customLabel = extras.customAppLabels[app.packageName].orEmpty(),
                     onRenameApp = { vm.setCustomAppLabel(app.packageName, it) },
                     onDismiss = { contextMenuApp = null },
-                    onTogglePinHome = { vm.togglePinHome(app.packageName) },
+                    onTogglePinHome = {
+                        if (currentHomePage != null) {
+                            vm.removeAppFromHome(app.packageName, menuSlotPages, vitroStrings.removedFromHomeMsg)
+                        } else {
+                            vm.addAppToHome(app.packageName, menuSlotPages, vitroStrings.pinnedToHomeMsg)
+                        }
+                    },
+                    onMoveToHomePage = { targetPage ->
+                        vm.moveAppToHomePage(app.packageName, targetPage, menuSlotPages, vitroStrings.movedToPagePrefix)
+                    },
                     onToggleDock = { vm.toggleDock(app.packageName) },
                     onToggleHidden = { vm.toggleHiddenApp(app.packageName) },
                     onToggleLocked = { vm.toggleLockedApp(app.packageName) },
-                    onMoveHomeLeft = { vm.movePinnedApp(app.packageName, -1) },
-                    onMoveHomeRight = { vm.movePinnedApp(app.packageName, +1) },
+                    onMoveHomeLeft = { vm.moveHomeAppOrder(app.packageName, -1, menuSlotPages) },
+                    onMoveHomeRight = { vm.moveHomeAppOrder(app.packageName, +1, menuSlotPages) },
                     onStartFreeMove = {
                         pendingFreeMovePkg = app.packageName
                         activeFolder = null

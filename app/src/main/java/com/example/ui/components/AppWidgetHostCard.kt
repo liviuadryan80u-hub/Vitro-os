@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -109,6 +110,7 @@ fun NativeAppWidgetCard(
     val appContext = context.applicationContext
     val density = LocalDensity.current
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     val appWidgetManager = remember(appContext) { AppWidgetManager.getInstance(appContext) }
     val appWidgetHost = remember(appContext) { AppWidgetHost(appContext, VITRO_APPWIDGET_HOST_ID) }
 
@@ -259,7 +261,7 @@ fun NativeAppWidgetCard(
                         Icon(Icons.Rounded.Widgets, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (widgetIds.isEmpty()) "Widgeturi Android" else "Widgeturi (${widgetIds.size})",
+                            text = if (widgetIds.isEmpty()) strings.androidWidgetsTitle else "${strings.androidWidgetsTitle} (${widgetIds.size})",
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -280,13 +282,13 @@ fun NativeAppWidgetCard(
                             ) {
                                 Icon(
                                     imageVector = if (editingWidgets) Icons.Rounded.Check else Icons.Rounded.Edit,
-                                    contentDescription = if (editingWidgets) "Termină editarea" else "Editează widgeturile",
+                                    contentDescription = if (editingWidgets) strings.doneBtn else strings.editBtn,
                                     tint = glass.accentText,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = if (editingWidgets) "Gata" else "Editează",
+                                    text = if (editingWidgets) strings.doneBtn else strings.editBtn,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (editingWidgets) glass.accentText else MaterialTheme.colorScheme.onSurface
                                 )
@@ -307,7 +309,7 @@ fun NativeAppWidgetCard(
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Adaugă", style = MaterialTheme.typography.labelMedium, color = glass.accentText)
+                            Text(strings.addBtn, style = MaterialTheme.typography.labelMedium, color = glass.accentText)
                         }
                     }
                 }
@@ -330,7 +332,7 @@ fun NativeAppWidgetCard(
                 elevatedAlphaBoost = 0.02f
             ) {
                 Text(
-                    text = "Atinge „Adaugă” pentru a pune widgeturi Android native (Vreme, Calendar, Ceas, Media) într-o ramă de sticlă.",
+                    text = strings.widgetsEmptyHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
@@ -639,11 +641,12 @@ private fun WidgetPickerBottomSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Alege un widget", style = MaterialTheme.typography.titleLarge)
+            val strings = LocalVitroStrings.current
+            Text(strings.chooseWidgetTitle, style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Caută widget…") },
+                placeholder = { Text(strings.searchWidgetPlaceholder) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
@@ -651,13 +654,13 @@ private fun WidgetPickerBottomSheet(
             )
             when {
                 loading -> Text(
-                    text = "Se încarcă widgeturile disponibile…",
+                    text = strings.loadingWidgets,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp)
                 )
                 filtered.isEmpty() -> Text(
-                    text = "Nu s-au găsit widgeturi instalate.",
+                    text = strings.noWidgetsFound,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp)

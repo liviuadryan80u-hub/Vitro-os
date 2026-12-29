@@ -112,7 +112,7 @@ class LocalVitroExtrasStore(private val context: Context) {
     }
 
     suspend fun setAppLanguage(code: String) {
-        val safe = if (code in listOf("SYSTEM", "RO", "EN")) code else "SYSTEM"
+        val safe = if (code in listOf("SYSTEM", "RO", "EN", "ES", "FR", "DE", "IT")) code else "SYSTEM"
         context.vitroExtrasDataStore.edit { it[keyAppLanguage] = safe }
     }
 

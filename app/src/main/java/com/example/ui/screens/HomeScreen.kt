@@ -104,11 +104,65 @@ import com.example.ui.components.SmartWidgetStack
 import com.example.ui.components.StyledAppIcon
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 import com.example.ui.theme.parseHexColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/**
+ * Shared canonical builder for Home grid pages so HomeScreen and AppContextMenuSheet
+ * always agree on which apps exist on Home and on which page index.
+ */
+fun computeHomeSlotPages(
+    savedSlots: Map<Int, List<String>>,
+    homePageCount: Int,
+    allHomeApps: List<InstalledApp>,
+    appsByPackage: Map<String, InstalledApp>,
+    cols: Int
+): List<List<String>> {
+    val safeCols = cols.coerceIn(3, 6)
+    val page0Capacity = safeCols * 5
+    val extraPageCapacity = safeCols * 6
+    val highestSavedPage = (savedSlots.keys.maxOrNull() ?: 0) + 1
+    val desiredPages = max(homePageCount, highestSavedPage).coerceIn(1, 5)
+
+    return if (savedSlots.isNotEmpty()) {
+        (0 until desiredPages).map { p ->
+            val cap = if (p == 0) page0Capacity else extraPageCapacity
+            val existing = savedSlots[p].orEmpty()
+            MutableList(max(cap, existing.size)) { idx ->
+                val pkg = existing.getOrNull(idx).orEmpty()
+                if (pkg in appsByPackage) pkg else ""
+            }.toList()
+        }
+    } else {
+        val firstPageSeedCount = (safeCols * 2).coerceAtLeast(8)
+        val page0Apps = allHomeApps.take(firstPageSeedCount)
+        val remainingApps = allHomeApps.drop(firstPageSeedCount)
+        val pageCountNeeded = max(
+            desiredPages,
+            if (remainingApps.isEmpty()) 1 else 1 + ((remainingApps.size + extraPageCapacity - 1) / extraPageCapacity)
+        ).coerceIn(1, 5)
+
+        (0 until pageCountNeeded).map { p ->
+            val cap = if (p == 0) page0Capacity else extraPageCapacity
+            val list = MutableList(cap) { "" }
+            if (p == 0) {
+                page0Apps.forEachIndexed { idx, app ->
+                    if (idx < cap) list[idx] = app.packageName
+                }
+            } else {
+                val start = (p - 1) * extraPageCapacity
+                remainingApps.drop(start).take(cap).forEachIndexed { idx, app ->
+                    list[idx] = app.packageName
+                }
+            }
+            list.toList()
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -179,6 +233,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassConfig.current
+    val strings = LocalVitroStrings.current
     val iconStyle = IconStyle.fromRaw(settings.activeIconStyle)
     val baseIconSize = (48f * settings.iconScale.toFloat()).coerceIn(36f, 66f).dp
     val cols = settings.gridColumns.toInt().coerceIn(3, 6)
@@ -233,75 +288,14 @@ fun HomeScreen(
         if (docked.isNotEmpty()) docked.take(5) else focusFilteredApps.sortedByDescending { it.habitScore }.take(4)
     }
 
-    // Build cleanly aligned Home grid pages:
-    // Page 0 holds up to 5 rows (20+ slots) so apps can drop anywhere down to the Dock.
-    // Page 1+ holds up to 6 rows (24+ slots) spanning the full screen height.
-    val page0Capacity = cols * 5
-    val extraPageCapacity = cols * 6
-
     val slotPages = remember(extras.homeGridSlots, extras.homePageCount, allHomeApps, appsByPackage, cols) {
-        val saved = extras.homeGridSlots
-        val highestSavedPage = (saved.keys.maxOrNull() ?: 0) + 1
-        val desiredPages = max(extras.homePageCount, highestSavedPage).coerceIn(1, 5)
-
-        if (saved.isNotEmpty()) {
-            val built = (0 until desiredPages).map { p ->
-                val cap = if (p == 0) page0Capacity else extraPageCapacity
-                val existing = saved[p].orEmpty()
-                MutableList(max(cap, existing.size)) { idx ->
-                    val pkg = existing.getOrNull(idx).orEmpty()
-                    if (pkg in appsByPackage) pkg else ""
-                }.toList()
-            }
-            // If new pinned apps were added outside saved slots, append them to first free cell
-            val alreadyPlaced = built.flatten().filter { it.isNotBlank() }.toMutableSet()
-            val missing = allHomeApps.filter { it.packageName !in alreadyPlaced }
-            if (missing.isEmpty()) built
-            else {
-                val mutable = built.map { it.toMutableList() }.toMutableList()
-                missing.forEach { app ->
-                    var placed = false
-                    for (p in mutable.indices) {
-                        val emptyIdx = mutable[p].indexOfFirst { it.isBlank() }
-                        if (emptyIdx >= 0) {
-                            mutable[p][emptyIdx] = app.packageName
-                            placed = true
-                            break
-                        }
-                    }
-                    if (!placed && mutable.size < 5) {
-                        val newPage = MutableList(extraPageCapacity) { "" }
-                        newPage[0] = app.packageName
-                        mutable.add(newPage)
-                    }
-                }
-                mutable.map { it.toList() }
-            }
-        } else {
-            val firstPageSeedCount = (cols * 2).coerceAtLeast(8)
-            val page0Apps = allHomeApps.take(firstPageSeedCount)
-            val remainingApps = allHomeApps.drop(firstPageSeedCount)
-            val pageCountNeeded = max(
-                desiredPages,
-                if (remainingApps.isEmpty()) 1 else 1 + ((remainingApps.size + extraPageCapacity - 1) / extraPageCapacity)
-            ).coerceIn(1, 5)
-
-            (0 until pageCountNeeded).map { p ->
-                val cap = if (p == 0) page0Capacity else extraPageCapacity
-                val list = MutableList(cap) { "" }
-                if (p == 0) {
-                    page0Apps.forEachIndexed { idx, app ->
-                        if (idx < cap) list[idx] = app.packageName
-                    }
-                } else {
-                    val start = (p - 1) * extraPageCapacity
-                    remainingApps.drop(start).take(cap).forEachIndexed { idx, app ->
-                        list[idx] = app.packageName
-                    }
-                }
-                list.toList()
-            }
-        }
+        computeHomeSlotPages(
+            savedSlots = extras.homeGridSlots,
+            homePageCount = extras.homePageCount,
+            allHomeApps = allHomeApps,
+            appsByPackage = appsByPackage,
+            cols = cols
+        )
     }
 
     val totalPagerPages = 1 + slotPages.size // Page 0 = Glass Feed, Page 1+ = Aligned Home Pages
@@ -702,7 +696,7 @@ fun HomeScreen(
                                         val scale = extras.homeBlockScales["CLOCK"] ?: 1.0f
                                         var clockDragAccum by remember { mutableFloatStateOf(0f) }
                                         EditableHomeBlockWrapper(
-                                            title = "Ceas",
+                                            title = strings.blockClock,
                                             editMode = editHomeMode,
                                             canMoveUp = canUp,
                                             canMoveDown = canDown,
@@ -740,7 +734,7 @@ fun HomeScreen(
                                         val scale = extras.homeBlockScales["SMART_WIDGET"] ?: 1.0f
                                         var smartDragAccum by remember { mutableFloatStateOf(0f) }
                                         EditableHomeBlockWrapper(
-                                            title = "Widget AI",
+                                            title = strings.blockAiWidget,
                                             editMode = editHomeMode,
                                             canMoveUp = canUp,
                                             canMoveDown = canDown,
@@ -782,7 +776,7 @@ fun HomeScreen(
                                         val firstWidgetId = homeWidgets.firstOrNull()
                                         var nativeDragAccum by remember { mutableFloatStateOf(0f) }
                                         EditableHomeBlockWrapper(
-                                            title = "Widget Android",
+                                            title = strings.blockAndroidWidget,
                                             editMode = editHomeMode,
                                             canMoveUp = canUp,
                                             canMoveDown = canDown,
@@ -829,7 +823,7 @@ fun HomeScreen(
 
                                     "PINNED_FOLDERS" -> {
                                         EditableHomeBlockWrapper(
-                                            title = "Foldere fixate",
+                                            title = strings.blockFolders,
                                             editMode = editHomeMode,
                                             canMoveUp = canUp,
                                             canMoveDown = canDown,
@@ -850,7 +844,7 @@ fun HomeScreen(
                                     "APP_GRID" -> {
                                         var gridDragAccum by remember { mutableFloatStateOf(0f) }
                                         EditableHomeBlockWrapper(
-                                            title = "Grilă aplicații",
+                                            title = strings.blockAppGrid,
                                             editMode = editHomeMode,
                                             canMoveUp = canUp,
                                             canMoveDown = canDown,
@@ -1112,13 +1106,13 @@ fun HomeScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Visibility,
-                        contentDescription = "Afișează launcherul",
+                        contentDescription = strings.showHomeBtn,
                         tint = glass.accent,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Arată ecranul Home",
+                        text = strings.showHomeBtn,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -1310,7 +1304,7 @@ private fun PinnedFoldersAlignedRow(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (primaryApp != null) "↑ ${folder.packages.size} apl." else "Folder gol",
+                            text = if (primaryApp != null) "↑ ${folder.packages.size} ${LocalVitroStrings.current.folderAppsSuffix}" else LocalVitroStrings.current.folderEmpty,
                             style = MaterialTheme.typography.labelSmall,
                             color = folderTint,
                             maxLines = 1
