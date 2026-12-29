@@ -14,6 +14,7 @@ data class InstalledApp(
     val iconBitmap: ImageBitmap? = null,
     val foregroundBitmap: ImageBitmap? = null,
     val monochromeBitmap: ImageBitmap? = null,
+    val isLightForeground: Boolean = false,
     val habitScore: Double = 0.0,
     val notificationCount: Int = 0
 )

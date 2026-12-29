@@ -32,6 +32,7 @@ data class GlassVisualConfig(
     val useLightTextOnWallpaper: Boolean
         get() = when {
             hasCustomWallpaper -> customWallpaperIsDark
+            !isDarkGlass -> false
             backdropPreset == "OBSIDIAN_NIGHT" -> true
             backdropPreset == "AURORA_DAY" -> false
             else -> isDarkGlass

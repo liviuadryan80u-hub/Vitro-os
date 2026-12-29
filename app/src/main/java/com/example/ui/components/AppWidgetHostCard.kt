@@ -12,8 +12,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,19 +36,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -83,8 +88,8 @@ private data class WidgetProviderEntry(
 
 /**
  * Crash-safe Android AppWidgetHost card with a built-in Liquid Glass widget picker.
- * Uses bindAppWidgetIdIfAllowed + ACTION_APPWIDGET_BIND (instead of ACTION_APPWIDGET_PICK)
- * so Calendar, Weather, Clock, Spotify, and any installed widget bind cleanly without force-closing.
+ * Properly calls updateAppWidgetSize so Samsung/Google/System widgets lay out edge-to-edge,
+ * and hides resize/pin chrome behind an optional Edit pill for clean visual polish.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,6 +112,7 @@ fun NativeAppWidgetCard(
     val appWidgetHost = remember(appContext) { AppWidgetHost(appContext, VITRO_APPWIDGET_HOST_ID) }
 
     var showPicker by remember { mutableStateOf(false) }
+    var editingWidgets by remember { mutableStateOf(false) }
     var widgetError by remember { mutableStateOf<String?>(null) }
     var pendingWidgetId by remember { mutableIntStateOf(AppWidgetManager.INVALID_APPWIDGET_ID) }
     var pendingProvider by remember { mutableStateOf<AppWidgetProviderInfo?>(null) }
@@ -144,7 +150,6 @@ fun NativeAppWidgetCard(
             widgetError = null
             onWidgetAdded(id)
         } else {
-            // Some widgets cancel configure only because user tapped back — clean up safely.
             cleanupId(id)
         }
     }
@@ -168,7 +173,6 @@ fun NativeAppWidgetCard(
                     configureLauncher.launch(cfgIntent)
                     return
                 } catch (_: Exception) {
-                    // Fall through to adding widget directly without config screen
                 }
             }
         }
@@ -233,75 +237,129 @@ fun NativeAppWidgetCard(
         }
     }
 
-    GlassSurface(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        elevatedAlphaBoost = 0.04f
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = if (showHeader) 14.dp else 4.dp,
-                vertical = if (showHeader) 14.dp else 6.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (showHeader) {
+        if (showHeader) {
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                elevatedAlphaBoost = 0.04f
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Widgets, contentDescription = null, tint = glass.accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Widgeturi Android native", style = MaterialTheme.typography.titleMedium)
+                        Text("Widgeturi Android", style = MaterialTheme.typography.titleMedium)
                     }
-                    FilledTonalButton(
-                        onClick = {
-                            widgetError = null
-                            showPicker = true
-                        },
-                        modifier = Modifier.testTag("add_native_widget_button")
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Adaugă")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (widgetIds.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (editingWidgets) glass.accent.copy(alpha = 0.24f)
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+                                    )
+                                    .clickable { editingWidgets = !editingWidgets }
+                                    .padding(horizontal = 11.dp, vertical = 7.dp)
+                                    .testTag("toggle_edit_native_widgets"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (editingWidgets) Icons.Rounded.Check else Icons.Rounded.Edit,
+                                    contentDescription = if (editingWidgets) "Termină editarea" else "Editează widgeturile",
+                                    tint = glass.accent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = if (editingWidgets) "Gata" else "Editează",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (editingWidgets) glass.accent else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .background(glass.accent.copy(alpha = 0.18f))
+                                .clickable {
+                                    widgetError = null
+                                    showPicker = true
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .testTag("add_native_widget_button"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = glass.accent, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Adaugă", style = MaterialTheme.typography.labelMedium, color = glass.accent)
+                        }
                     }
                 }
             }
+        }
 
-            if (!widgetError.isNullOrBlank()) {
+        if (!widgetError.isNullOrBlank()) {
+            Text(
+                text = widgetError.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+
+        if (widgetIds.isEmpty()) {
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                elevatedAlphaBoost = 0.02f
+            ) {
                 Text(
-                    text = widgetError.orEmpty(),
+                    text = "Atinge „Adaugă” pentru a pune widgeturi Android native (Vreme, Calendar, Ceas, Media) într-o ramă de sticlă.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(14.dp)
                 )
             }
-
-            if (widgetIds.isEmpty()) {
-                Text(
-                    text = "Atinge „Adaugă” pentru a alege orice widget instalat (Calendar, Vreme, Ceas, Spotify, Samsung etc.).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                widgetIds.forEach { widgetId ->
-                    val info = remember(widgetId) {
-                        try {
-                            appWidgetManager.getAppWidgetInfo(widgetId)
-                        } catch (_: Exception) {
-                            null
-                        }
+        } else {
+            widgetIds.forEach { widgetId ->
+                val info = remember(widgetId) {
+                    try {
+                        appWidgetManager.getAppWidgetInfo(widgetId)
+                    } catch (_: Exception) {
+                        null
                     }
-                    if (info != null) {
-                        val defaultHeight = with(density) {
-                            info.minHeight.toDp().value.coerceIn(104f, 260f).toInt()
-                        }
-                        val heightDp = (widgetHeights[widgetId] ?: defaultHeight).coerceIn(96, 320).dp
-                        val pinnedHome = widgetId in homeWidgetIds
+                }
+                if (info != null) {
+                    val defaultHeight = with(density) {
+                        info.minHeight.toDp().value.coerceIn(112f, 220f).toInt()
+                    }
+                    val heightInt = (widgetHeights[widgetId] ?: defaultHeight).coerceIn(88, 340)
+                    val heightDp = heightInt.dp
+                    val pinnedHome = widgetId in homeWidgetIds
+                    var measuredWidthDp by remember(widgetId) { mutableIntStateOf(340) }
+
+                    GlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        elevatedAlphaBoost = 0.04f
+                    ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = if (showHeader) 8.dp else 4.dp, vertical = if (showHeader) 8.dp else 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             AndroidView(
                                 factory = { ctx ->
@@ -310,68 +368,92 @@ fun NativeAppWidgetCard(
                                         appWidgetHost.createView(safeCtx, widgetId, info).apply {
                                             setAppWidget(widgetId, info)
                                             setPadding(0, 0, 0, 0)
+                                            updateAppWidgetSize(Bundle(), measuredWidthDp, heightInt, measuredWidthDp, heightInt)
                                         }
                                     } catch (_: Exception) {
                                         AppWidgetHostView(safeCtx)
                                     }
                                 },
+                                update = { hostView ->
+                                    try {
+                                        hostView.updateAppWidgetSize(Bundle(), measuredWidthDp, heightInt, measuredWidthDp, heightInt)
+                                    } catch (_: Exception) {
+                                    }
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(heightDp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .onSizeChanged { sz ->
+                                        val wDp = with(density) { sz.width.toDp().value.toInt() }.coerceAtLeast(160)
+                                        if (wDp != measuredWidthDp) {
+                                            measuredWidthDp = wDp
+                                        }
+                                    }
                             )
-                            if (showHeader) {
+
+                            AnimatedVisibility(visible = showHeader && editingWidgets) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp, start = 4.dp, end = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "${heightDp.value.toInt()} dp",
+                                        text = "${info.loadLabel(context.packageManager)} • ${heightInt}dp",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f).padding(start = 6.dp)
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    IconButton(
-                                        onClick = { onResizeWidget(widgetId, -32) },
-                                        modifier = Modifier.testTag("widget_shrink_$widgetId")
-                                    ) {
-                                        Icon(Icons.Rounded.Remove, contentDescription = "Micșorează widget", modifier = Modifier.size(18.dp))
-                                    }
-                                    IconButton(
-                                        onClick = { onResizeWidget(widgetId, +32) },
-                                        modifier = Modifier.testTag("widget_grow_$widgetId")
-                                    ) {
-                                        Icon(Icons.Rounded.Add, contentDescription = "Mărește widget", modifier = Modifier.size(18.dp))
-                                    }
-                                    IconButton(
-                                        onClick = { onTogglePinHome(widgetId) },
-                                        modifier = Modifier.testTag("widget_pin_home_$widgetId")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PushPin,
-                                            contentDescription = if (pinnedHome) "Scoate widgetul de pe Home" else "Afișează widgetul pe Home",
-                                            tint = if (pinnedHome) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            cleanupId(widgetId)
-                                            onWidgetRemoved(widgetId)
-                                        },
-                                        modifier = Modifier.testTag("widget_remove_$widgetId")
-                                    ) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "Elimină widget", modifier = Modifier.size(18.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { onResizeWidget(widgetId, -24) },
+                                            modifier = Modifier.testTag("widget_shrink_$widgetId")
+                                        ) {
+                                            Icon(Icons.Rounded.Remove, contentDescription = "Micșorează widget", modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(
+                                            onClick = { onResizeWidget(widgetId, +24) },
+                                            modifier = Modifier.testTag("widget_grow_$widgetId")
+                                        ) {
+                                            Icon(Icons.Rounded.Add, contentDescription = "Mărește widget", modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(
+                                            onClick = { onTogglePinHome(widgetId) },
+                                            modifier = Modifier.testTag("widget_pin_home_$widgetId")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PushPin,
+                                                contentDescription = if (pinnedHome) "Scoate widgetul de pe Home" else "Afișează widgetul pe Home",
+                                                tint = if (pinnedHome) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                cleanupId(widgetId)
+                                                onWidgetRemoved(widgetId)
+                                            },
+                                            modifier = Modifier.testTag("widget_remove_$widgetId")
+                                        ) {
+                                            Icon(Icons.Rounded.Close, contentDescription = "Elimină widget", modifier = Modifier.size(18.dp))
+                                        }
                                     }
                                 }
                             }
                         }
-                    } else {
+                    }
+                } else {
+                    GlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween

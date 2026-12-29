@@ -403,7 +403,8 @@ fun GlassFeedPage(
                                     size = 44.dp,
                                     preRendered = app.iconBitmap,
                                     foregroundBitmap = app.foregroundBitmap,
-                                    monochromeBitmap = app.monochromeBitmap
+                                    monochromeBitmap = app.monochromeBitmap,
+                                    isLightForeground = app.isLightForeground
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(

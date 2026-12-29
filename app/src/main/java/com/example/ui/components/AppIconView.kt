@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.IconStyle
 import com.example.launcher.InstalledApp
+import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.LocalGlassConfig
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -97,7 +99,8 @@ fun AppIconItem(
                 size = iconSize,
                 preRendered = app.iconBitmap,
                 foregroundBitmap = app.foregroundBitmap,
-                monochromeBitmap = app.monochromeBitmap
+                monochromeBitmap = app.monochromeBitmap,
+                isLightForeground = app.isLightForeground
             )
 
             if (showBadge && app.notificationCount > 0) {
@@ -144,14 +147,14 @@ fun AppIconItem(
             Spacer(Modifier.height(4.dp))
             val useLightText = glass.useLightTextOnWallpaper
             val labelShadow = Shadow(
-                color = if (useLightText) Color.Black.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.65f),
+                color = if (useLightText) Color.Black.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.78f),
                 offset = Offset(0f, 1.5f),
                 blurRadius = 6f
             )
             Text(
                 text = app.label,
                 style = MaterialTheme.typography.labelMedium.copy(shadow = labelShadow),
-                color = if (useLightText) Color.White.copy(alpha = 0.96f) else MaterialTheme.colorScheme.onBackground,
+                color = if (useLightText) Color.White.copy(alpha = 0.96f) else DayTextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -170,12 +173,19 @@ fun StyledAppIcon(
     modifier: Modifier = Modifier,
     preRendered: ImageBitmap? = null,
     foregroundBitmap: ImageBitmap? = null,
-    monochromeBitmap: ImageBitmap? = null
+    monochromeBitmap: ImageBitmap? = null,
+    isLightForeground: Boolean = false
 ) {
     val glass = LocalGlassConfig.current
     val fallbackFull = preRendered ?: remember(drawable) { drawable?.toSafeBitmap(128)?.asImageBitmap() }
     val activeBitmap = when (iconStyle) {
-        IconStyle.LIQUID_GLASS -> foregroundBitmap ?: fallbackFull
+        IconStyle.LIQUID_GLASS -> {
+            if (!glass.isDarkGlass && isLightForeground && fallbackFull != null) {
+                fallbackFull
+            } else {
+                foregroundBitmap ?: fallbackFull
+            }
+        }
         IconStyle.FROSTED_MONO -> monochromeBitmap ?: foregroundBitmap ?: fallbackFull
         IconStyle.VIVID_SQUIRCLE -> fallbackFull
         IconStyle.MINIMAL_OUTLINE -> monochromeBitmap ?: foregroundBitmap ?: fallbackFull
@@ -186,34 +196,54 @@ fun StyledAppIcon(
     val isGlassTile = iconStyle == IconStyle.LIQUID_GLASS || iconStyle == IconStyle.FROSTED_MONO
 
     val rimBrush = remember(glass.isDarkGlass, glass.accent, iconStyle) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (glass.isDarkGlass) 0.78f else 0.95f),
-                Color.White.copy(alpha = 0.16f),
-                if (iconStyle == IconStyle.FROSTED_MONO) {
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.44f else 0.65f)
-                } else {
-                    glass.accent.copy(alpha = if (glass.isDarkGlass) 0.46f else 0.40f)
-                }
-            )
-        )
-    }
-
-    val glassBodyBrush = remember(glass.isDarkGlass, glass.accent, iconStyle) {
-        if (iconStyle == IconStyle.FROSTED_MONO) {
+        if (glass.isDarkGlass) {
             Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.22f else 0.76f),
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.08f else 0.56f),
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.15f else 0.66f)
+                    Color.White.copy(alpha = 0.78f),
+                    Color.White.copy(alpha = 0.16f),
+                    if (iconStyle == IconStyle.FROSTED_MONO) Color.White.copy(alpha = 0.44f)
+                    else glass.accent.copy(alpha = 0.46f)
                 )
             )
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.20f else 0.74f),
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.07f else 0.52f),
-                    if (glass.isDarkGlass) glass.accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.62f)
+                    Color.White.copy(alpha = 0.96f),
+                    Color.White.copy(alpha = 0.48f),
+                    Color.White.copy(alpha = 0.80f)
+                )
+            )
+        }
+    }
+
+    val glassBodyBrush = remember(glass.isDarkGlass, glass.accent, iconStyle, glass.useLightTextOnWallpaper) {
+        if (glass.isDarkGlass) {
+            if (iconStyle == IconStyle.FROSTED_MONO) {
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.22f),
+                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.15f)
+                    )
+                )
+            } else {
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.20f),
+                        Color.White.copy(alpha = 0.07f),
+                        glass.accent.copy(alpha = 0.18f)
+                    )
+                )
+            }
+        } else {
+            val topA = if (glass.useLightTextOnWallpaper) 0.60f else 0.44f
+            val midA = if (glass.useLightTextOnWallpaper) 0.40f else 0.22f
+            val botA = if (glass.useLightTextOnWallpaper) 0.52f else 0.34f
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = topA),
+                    Color.White.copy(alpha = midA),
+                    Color.White.copy(alpha = botA)
                 )
             )
         }
@@ -222,29 +252,32 @@ fun StyledAppIcon(
     val glassTopSheenBrush = remember(glass.isDarkGlass) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = if (glass.isDarkGlass) 0.24f else 0.42f),
+                Color.White.copy(alpha = if (glass.isDarkGlass) 0.24f else 0.34f),
                 Color.Transparent,
-                Color.White.copy(alpha = if (glass.isDarkGlass) 0.08f else 0.16f)
+                Color.White.copy(alpha = if (glass.isDarkGlass) 0.08f else 0.14f)
             )
         )
     }
 
-    val monoFallbackFilter = remember(iconStyle, monochromeBitmap) {
-        if (iconStyle == IconStyle.FROSTED_MONO && monochromeBitmap == null) {
-            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.05f) })
-        } else {
-            null
+    val monoColorFilter = remember(iconStyle, monochromeBitmap, glass.isDarkGlass) {
+        val isMonoStyle = iconStyle == IconStyle.FROSTED_MONO || iconStyle == IconStyle.MINIMAL_OUTLINE
+        when {
+            isMonoStyle && !glass.isDarkGlass && monochromeBitmap != null ->
+                ColorFilter.tint(DayTextPrimary.copy(alpha = 0.86f), BlendMode.SrcIn)
+            isMonoStyle && monochromeBitmap == null ->
+                ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.05f) })
+            else -> null
         }
     }
 
     val frameModifier = when (iconStyle) {
         IconStyle.LIQUID_GLASS, IconStyle.FROSTED_MONO -> Modifier
             .background(glassBodyBrush)
-            .border(width = 1.25.dp, brush = rimBrush, shape = shape)
+            .border(width = 1.2.dp, brush = rimBrush, shape = shape)
         IconStyle.VIVID_SQUIRCLE -> Modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.12f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (glass.isDarkGlass) 0.12f else 0.32f))
         IconStyle.MINIMAL_OUTLINE -> Modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.08f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (glass.isDarkGlass) 0.08f else 0.28f))
             .border(1.25.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.48f), shape)
     }
 
@@ -263,14 +296,14 @@ fun StyledAppIcon(
             }
             val glyphAlpha = when (iconStyle) {
                 IconStyle.FROSTED_MONO -> 0.90f
-                IconStyle.LIQUID_GLASS -> 0.95f
+                IconStyle.LIQUID_GLASS -> 0.96f
                 else -> 1.0f
             }
             Image(
                 bitmap = activeBitmap,
                 contentDescription = label,
                 contentScale = ContentScale.Crop,
-                colorFilter = monoFallbackFilter,
+                colorFilter = monoColorFilter,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -281,7 +314,9 @@ fun StyledAppIcon(
             Text(
                 text = label.take(1).uppercase(),
                 style = MaterialTheme.typography.titleLarge,
-                color = if (iconStyle == IconStyle.FROSTED_MONO) Color.White else glass.accent
+                color = if (iconStyle == IconStyle.FROSTED_MONO) {
+                    if (glass.isDarkGlass) Color.White else DayTextPrimary
+                } else glass.accent
             )
         }
 

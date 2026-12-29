@@ -61,9 +61,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AppFolder
@@ -107,36 +109,15 @@ fun AppDrawerOverlay(
     val cols = settings.gridColumns.toInt().coerceIn(3, 6)
     val iconSize = (52f * settings.iconScale.toFloat()).coerceIn(38f, 68f).dp
 
-    var selectedTab by remember { mutableStateOf("SMART") } // SMART, FOLDERS, ALL
-    var selectedCategory by remember { mutableStateOf("Toate") }
+    var selectedTab by remember { mutableStateOf("SMART") } // SMART, FOLDERS
     var showCreateFolderDialog by remember { mutableStateOf(false) }
     var tokenCopied by remember { mutableStateOf(false) }
 
-    val availableCategories = remember(visibleApps) {
-        val cats = visibleApps.map { it.category }.distinct().sorted()
-        listOf("Toate") + cats
-    }
-
-    val sortedApps = remember(visibleApps, selectedTab, selectedCategory) {
-        when (selectedTab) {
-            "SMART" -> {
-                val base = if (selectedCategory == "Toate") visibleApps
-                else visibleApps.filter { it.category == selectedCategory }
-                base.sortedByDescending { it.habitScore }
-            }
-            else -> visibleApps.sortedBy { it.label.lowercase() }
-        }
-    }
-
-    val alphabetIndex = remember(sortedApps, selectedTab) {
-        if (selectedTab != "ALL") emptyList()
-        else sortedApps
-            .mapIndexedNotNull { idx, app ->
-                val ch = app.label.trim().firstOrNull()?.uppercaseChar() ?: return@mapIndexedNotNull null
-                val letter = if (ch.isLetter()) ch.toString() else "#"
-                letter to idx
-            }
-            .distinctBy { it.first }
+    val sortedApps = remember(visibleApps) {
+        visibleApps.sortedWith(
+            compareByDescending<InstalledApp> { it.habitScore }
+                .thenBy { it.label.lowercase() }
+        )
     }
 
     val byPkg = remember(visibleApps) { visibleApps.associateBy { it.packageName } }
@@ -189,77 +170,48 @@ fun AppDrawerOverlay(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DrawerFilterChip("Smart", selectedTab == "SMART", "drawer_tab_smart") { selectedTab = "SMART" }
-                DrawerFilterChip("Foldere (${folders.size})", selectedTab == "FOLDERS", "drawer_tab_folders") { selectedTab = "FOLDERS" }
-                DrawerFilterChip("A–Z (${visibleApps.size})", selectedTab == "ALL", "drawer_tab_all") { selectedTab = "ALL" }
-            }
-
             Spacer(Modifier.height(10.dp))
 
-            // Dual action row: fast offline local smart sort + live Gemini AI
+            // Single aligned control bar: Smart | Foldere | Local | Gemini AI
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                DrawerPillButton(
+                    label = "Smart",
+                    selected = selectedTab == "SMART",
+                    tag = "drawer_tab_smart",
+                    modifier = Modifier.weight(0.85f),
+                    onClick = { selectedTab = "SMART" }
+                )
+                DrawerPillButton(
+                    label = "Foldere (${folders.size})",
+                    selected = selectedTab == "FOLDERS",
+                    tag = "drawer_tab_folders",
+                    modifier = Modifier.weight(1.15f),
+                    onClick = { selectedTab = "FOLDERS" }
+                )
+                DrawerPillButton(
+                    label = "Local",
+                    selected = false,
+                    icon = Icons.Rounded.Category,
+                    tag = "drawer_local_sort_button",
+                    modifier = Modifier.weight(0.9f),
                     onClick = {
                         onLocalSort()
                         selectedTab = "FOLDERS"
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = glass.accent.copy(alpha = 0.28f),
-                        contentColor = MaterialTheme.colorScheme.onBackground
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("drawer_local_sort_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Category,
-                        contentDescription = null,
-                        tint = glass.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Sortează local", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                }
-
-                OutlinedButton(
-                    onClick = onOrganizeAi,
-                    enabled = !aiLoading,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("drawer_ai_organize_button")
-                ) {
-                    if (aiLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = glass.accent
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Analiză…", style = MaterialTheme.typography.labelLarge)
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = glass.accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Gemini AI", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                     }
-                }
+                )
+                DrawerPillButton(
+                    label = if (aiLoading) "…" else "Gemini AI",
+                    selected = false,
+                    loading = aiLoading,
+                    icon = Icons.Rounded.AutoAwesome,
+                    tag = "drawer_ai_organize_button",
+                    modifier = Modifier.weight(1.15f),
+                    onClick = { if (!aiLoading) onOrganizeAi() }
+                )
             }
 
             if (!aiError.isNullOrBlank()) {
@@ -302,60 +254,6 @@ fun AppDrawerOverlay(
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (tokenCopied) "Token copiat! Adaugă-l în Firebase App Check" else "Copiază token App Check")
                             }
-                        }
-                    }
-                }
-            }
-
-            if (selectedTab == "SMART" && availableCategories.size > 2) {
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(availableCategories, key = { it }) { cat ->
-                        val active = selectedCategory == cat
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (active) glass.accent.copy(alpha = 0.24f)
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                )
-                                .clickable { selectedCategory = cat }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = cat,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (active) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (selectedTab == "ALL" && alphabetIndex.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(alphabetIndex, key = { it.first }) { (letter, targetIdx) ->
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f))
-                                .clickable {
-                                    scope.launch {
-                                        gridState.animateScrollToItem(targetIdx)
-                                    }
-                                }
-                                .padding(horizontal = 11.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = letter,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = glass.accent
-                            )
                         }
                     }
                 }
@@ -587,30 +485,56 @@ private fun CreateFolderDialog(
 }
 
 @Composable
-private fun DrawerFilterChip(
+private fun DrawerPillButton(
     label: String,
     selected: Boolean,
     tag: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    loading: Boolean = false,
     onClick: () -> Unit
 ) {
     val glass = LocalGlassConfig.current
-    Box(
-        modifier = Modifier
+    GlassSurface(
+        shape = RoundedCornerShape(50),
+        elevatedAlphaBoost = if (selected) 0.14f else 0.02f,
+        tintColor = if (selected) glass.accent.copy(alpha = 0.28f) else null,
+        modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (selected) glass.accent.copy(alpha = 0.25f)
-                else MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
-            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .testTag(tag),
-        contentAlignment = Alignment.Center
+            .testTag(tag)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) glass.accent else MaterialTheme.colorScheme.onSurface
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(13.dp),
+                    strokeWidth = 2.dp,
+                    color = glass.accent
+                )
+                Spacer(Modifier.width(4.dp))
+            } else if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = glass.accent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) glass.accent else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

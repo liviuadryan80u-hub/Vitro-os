@@ -73,7 +73,8 @@ class AppDiscoveryManager(private val context: Context) {
                     icon = icon,
                     iconBitmap = rendered?.full,
                     foregroundBitmap = rendered?.foreground,
-                    monochromeBitmap = rendered?.monochrome
+                    monochromeBitmap = rendered?.monochrome,
+                    isLightForeground = rendered?.isLightForeground == true
                 )
             }
             .sortedBy { it.label.lowercase() }
@@ -82,7 +83,8 @@ class AppDiscoveryManager(private val context: Context) {
     private data class GlassIconSet(
         val full: ImageBitmap,
         val foreground: ImageBitmap,
-        val monochrome: ImageBitmap
+        val monochrome: ImageBitmap,
+        val isLightForeground: Boolean
     )
 
     private fun Drawable.extractGlassIcons(targetPx: Int): GlassIconSet? {
@@ -98,11 +100,37 @@ class AppDiscoveryManager(private val context: Context) {
             GlassIconSet(
                 full = fullBmp.asImageBitmap(),
                 foreground = fgBmp.asImageBitmap(),
-                monochrome = monoBmp.asImageBitmap()
+                monochrome = monoBmp.asImageBitmap(),
+                isLightForeground = isMostlyLightBitmap(fgBmp)
             )
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun isMostlyLightBitmap(src: Bitmap): Boolean {
+        val w = src.width
+        val h = src.height
+        if (w <= 0 || h <= 0) return false
+        val pixels = IntArray(w * h)
+        src.getPixels(pixels, 0, w, 0, 0, w, h)
+        var opaqueCount = 0
+        var lightCount = 0
+        var i = 0
+        while (i < pixels.size) {
+            val c = pixels[i]
+            val a = (c ushr 24) and 0xFF
+            if (a > 40) {
+                opaqueCount++
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+                if (lum > 0.78f) lightCount++
+            }
+            i += 3
+        }
+        return opaqueCount > 0 && (lightCount.toFloat() / opaqueCount.toFloat()) > 0.72f
     }
 
     private fun Drawable.renderDrawableBitmap(targetPx: Int): Bitmap? {

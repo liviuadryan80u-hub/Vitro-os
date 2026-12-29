@@ -483,8 +483,11 @@ private fun WidgetTabChip(
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
             .background(
-                if (selected) glass.accent.copy(alpha = 0.24f)
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                when {
+                    selected -> glass.accent.copy(alpha = if (glass.isDarkGlass) 0.24f else 0.16f)
+                    !glass.isDarkGlass -> Color.White.copy(alpha = 0.45f)
+                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                }
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 7.dp)
@@ -494,7 +497,7 @@ private fun WidgetTabChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) glass.accent else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (selected) glass.accent else MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -578,7 +581,10 @@ private fun AiFocusWidgetBody(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                            .background(
+                                if (glass.isDarkGlass) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                                else Color.White.copy(alpha = 0.48f)
+                            )
                             .clickable { onLaunchApp(app) }
                             .padding(6.dp),
                         contentAlignment = Alignment.Center
@@ -590,7 +596,8 @@ private fun AiFocusWidgetBody(
                             size = 30.dp,
                             preRendered = app.iconBitmap,
                             foregroundBitmap = app.foregroundBitmap,
-                            monochromeBitmap = app.monochromeBitmap
+                            monochromeBitmap = app.monochromeBitmap,
+                            isLightForeground = app.isLightForeground
                         )
                     }
                 }
@@ -599,7 +606,7 @@ private fun AiFocusWidgetBody(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
-                        .background(glass.accent.copy(alpha = 0.20f))
+                        .background(glass.accent.copy(alpha = if (glass.isDarkGlass) 0.20f else 0.14f))
                         .clickable(onClick = onLocalSort)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("widget_local_sort_button"),
