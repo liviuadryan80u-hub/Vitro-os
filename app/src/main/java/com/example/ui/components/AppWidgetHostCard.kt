@@ -238,7 +238,13 @@ fun NativeAppWidgetCard(
         shape = RoundedCornerShape(24.dp),
         elevatedAlphaBoost = 0.04f
     ) {
-        Column(modifier = Modifier.padding(if (showHeader) 14.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = if (showHeader) 14.dp else 4.dp,
+                vertical = if (showHeader) 14.dp else 6.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             if (showHeader) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -303,6 +309,7 @@ fun NativeAppWidgetCard(
                                     try {
                                         appWidgetHost.createView(safeCtx, widgetId, info).apply {
                                             setAppWidget(widgetId, info)
+                                            setPadding(0, 0, 0, 0)
                                         }
                                     } catch (_: Exception) {
                                         AppWidgetHostView(safeCtx)

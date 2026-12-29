@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -93,6 +94,8 @@ import com.example.ui.components.GlassPillExpandedCard
 import com.example.ui.components.HomeEditToolbar
 import com.example.ui.components.NativeAppWidgetCard
 import com.example.ui.components.SmartWidgetStack
+import com.example.ui.theme.GlassFillDay
+import com.example.ui.theme.GlassFillNight
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.parseHexColor
@@ -389,7 +392,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)
+                .padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 8.dp)
                 .widthIn(max = 640.dp)
                 .align(Alignment.TopCenter)
                 .alpha(contentAlpha)
@@ -460,6 +463,11 @@ fun HomeScreen(
                     }
                 }
 
+                val topActionBg = if (glass.isDarkGlass) {
+                    GlassFillNight.copy(alpha = 0.72f)
+                } else {
+                    GlassFillDay.copy(alpha = 0.88f)
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -468,7 +476,7 @@ fun HomeScreen(
                         onClick = { wallpaperPeek = !wallpaperPeek },
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.34f))
+                            .background(topActionBg)
                             .testTag("home_wallpaper_peek_button")
                     ) {
                         Icon(
@@ -489,8 +497,8 @@ fun HomeScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(
-                                if (editHomeMode) glass.accent.copy(alpha = 0.34f)
-                                else MaterialTheme.colorScheme.surface.copy(alpha = 0.34f)
+                                if (editHomeMode) glass.accent.copy(alpha = 0.28f)
+                                else topActionBg
                             )
                             .testTag("home_edit_button")
                     ) {
@@ -509,7 +517,7 @@ fun HomeScreen(
                         onClick = onOpenSettings,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.34f))
+                            .background(topActionBg)
                             .testTag("home_settings_button")
                     ) {
                         Icon(
@@ -978,12 +986,13 @@ fun HomeScreen(
             }
         }
 
-        // Floating expanded notification card rendered cleanly BELOW top bar buttons
+        // Floating expanded notification card rendered cleanly BELOW top bar buttons with dim backdrop scrim
         if (pillExpanded && notifications.isNotEmpty() && !wallpaperPeek) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(25f)
+                    .background(Color.Black.copy(alpha = if (glass.isDarkGlass) 0.56f else 0.42f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -998,7 +1007,8 @@ fun HomeScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+                        .padding(top = 56.dp, start = 10.dp, end = 10.dp)
+                        .widthIn(max = 640.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null

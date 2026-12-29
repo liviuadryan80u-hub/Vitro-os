@@ -108,12 +108,22 @@ object DynamicPaletteExtractor {
         return String.format("#%06X", rgb)
     }
 
-    suspend fun detectLocalWallpaperIsDark(wallpaperUri: String): Boolean = withContext(Dispatchers.IO) {
-        if (wallpaperUri.isBlank()) return@withContext true
+    data class WallpaperAnalysis(
+        val isDark: Boolean,
+        val avgLuminance: Float,
+        val recommendedDimAlpha: Float
+    )
+
+    suspend fun detectLocalWallpaperIsDark(wallpaperUri: String): Boolean =
+        analyzeLocalWallpaper(wallpaperUri).isDark
+
+    suspend fun analyzeLocalWallpaper(wallpaperUri: String): WallpaperAnalysis = withContext(Dispatchers.IO) {
+        val defaultAnalysis = WallpaperAnalysis(isDark = true, avgLuminance = 0.25f, recommendedDimAlpha = 0.24f)
+        if (wallpaperUri.isBlank()) return@withContext defaultAnalysis
         try {
-            val path = Uri.parse(wallpaperUri).path ?: return@withContext true
+            val path = Uri.parse(wallpaperUri).path ?: return@withContext defaultAnalysis
             val file = File(path)
-            if (!file.exists()) return@withContext true
+            if (!file.exists()) return@withContext defaultAnalysis
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
             var sample = 1
@@ -123,29 +133,47 @@ object DynamicPaletteExtractor {
             val bmp = BitmapFactory.decodeFile(
                 file.absolutePath,
                 BitmapFactory.Options().apply { inSampleSize = sample }
-            ) ?: return@withContext true
-            var lumSum = 0.0
-            var count = 0
+            ) ?: return@withContext defaultAnalysis
+            var weightedLumSum = 0.0
+            var weightSum = 0.0
+            var sqSum = 0.0
+            var rawCount = 0
             val stepX = (bmp.width / 16).coerceAtLeast(1)
             val stepY = (bmp.height / 16).coerceAtLeast(1)
             var y = 0
             while (y < bmp.height) {
+                val yFrac = y.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                // Weight top clock region (0..45%) higher so clock/status text stays readable
+                val weight = if (yFrac <= 0.45f) 1.6 else 1.0
                 var x = 0
                 while (x < bmp.width) {
                     val px = bmp.getPixel(x, y)
                     val r = Color.red(px) / 255.0
                     val g = Color.green(px) / 255.0
                     val b = Color.blue(px) / 255.0
-                    lumSum += (0.299 * r + 0.587 * g + 0.114 * b)
-                    count++
+                    val lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    weightedLumSum += lum * weight
+                    weightSum += weight
+                    sqSum += lum * lum
+                    rawCount++
                     x += stepX
                 }
                 y += stepY
             }
             bmp.recycle()
-            if (count == 0) true else (lumSum / count) < 0.62
+            if (weightSum == 0.0 || rawCount == 0) return@withContext defaultAnalysis
+            val avg = (weightedLumSum / weightSum).toFloat().coerceIn(0f, 1f)
+            val variance = ((sqSum / rawCount) - (avg * avg)).coerceAtLeast(0.0)
+            val stdDev = kotlin.math.sqrt(variance).toFloat()
+            val isDark = avg < 0.50f
+            val recommendedDim = when {
+                avg in 0.40f..0.60f || stdDev > 0.24f -> 0.28f
+                avg < 0.26f -> 0.16f
+                else -> 0.22f
+            }
+            WallpaperAnalysis(isDark = isDark, avgLuminance = avg, recommendedDimAlpha = recommendedDim)
         } catch (_: Exception) {
-            true
+            defaultAnalysis
         }
     }
 }
@@ -178,16 +206,48 @@ class MediaControllerHelper(private val context: Context) {
         val meta = controller.metadata
         val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
             .ifBlank { meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).orEmpty() }
-        val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+        val rawArtist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
             .ifBlank { meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty() }
+        val appLabel = resolveFriendlyAppLabel(controller.packageName)
+        val cleanArtist = when {
+            rawArtist.isBlank() -> appLabel
+            '.' in rawArtist && ' ' !in rawArtist -> resolveFriendlyAppLabel(rawArtist)
+            else -> rawArtist
+        }
         val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
         return MediaTrackState(
             title = title.ifBlank { "Redare activă" },
-            artist = artist.ifBlank { controller.packageName },
+            artist = cleanArtist,
             packageName = controller.packageName.orEmpty(),
             isPlaying = playing,
             hasActiveController = true
         )
+    }
+
+    private fun resolveFriendlyAppLabel(packageName: String?): String {
+        val pkg = packageName?.trim().orEmpty()
+        if (pkg.isBlank()) return "Redare media"
+        return try {
+            val pm = context.packageManager
+            val appInfo = pm.getApplicationInfo(pkg, 0)
+            pm.getApplicationLabel(appInfo).toString().ifBlank { cleanPackageFallback(pkg) }
+        } catch (_: Exception) {
+            cleanPackageFallback(pkg)
+        }
+    }
+
+    private fun cleanPackageFallback(pkg: String): String {
+        val lower = pkg.lowercase()
+        return when {
+            "googlequicksearchbox" in lower -> "Google"
+            "youtube" in lower && "music" in lower -> "YouTube Music"
+            "youtube" in lower -> "YouTube"
+            "spotify" in lower -> "Spotify"
+            "samsung" in lower && "music" in lower -> "Samsung Music"
+            "apple" in lower -> "Apple Music"
+            "soundcloud" in lower -> "SoundCloud"
+            else -> pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }.ifBlank { "Media" }
+        }
     }
 
     fun togglePlayPause() {

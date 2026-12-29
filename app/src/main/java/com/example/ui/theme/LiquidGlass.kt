@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -179,6 +180,7 @@ fun LiquidGlassBackdrop(
 
 /**
  * Tactile translucent Liquid Glass card with directional specular rim highlight.
+ * Uses luminous high-contrast frosted fills in Day mode and supports opaqueOverlay for floating panels.
  */
 @Composable
 fun GlassSurface(
@@ -187,34 +189,52 @@ fun GlassSurface(
     borderWidth: Dp = 1.dp,
     elevatedAlphaBoost: Float = 0f,
     tintColor: Color? = null,
+    opaqueOverlay: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val glass = LocalGlassConfig.current
-    val baseFill = tintColor ?: if (glass.isDarkGlass) GlassFillNight else GlassFillDay
-    val minWallpaperAlpha = if (glass.hasCustomWallpaper) {
-        if (glass.isDarkGlass) 0.56f else 0.72f
-    } else {
-        0.12f
+    val neutralBase = if (glass.isDarkGlass) GlassFillNight else GlassFillDay
+    val blendedBase = remember(neutralBase, tintColor, glass.isDarkGlass, opaqueOverlay) {
+        if (tintColor == null) {
+            neutralBase
+        } else {
+            val tintStrength = if (opaqueOverlay) {
+                0.10f
+            } else {
+                tintColor.alpha.coerceIn(0.12f, if (glass.isDarkGlass) 0.34f else 0.24f)
+            }
+            lerp(neutralBase, tintColor.copy(alpha = 1f), tintStrength)
+        }
     }
-    val effectiveAlpha = (glass.glassOpacity + elevatedAlphaBoost).coerceIn(minWallpaperAlpha, 0.94f)
+
+    val effectiveAlpha = when {
+        opaqueOverlay -> 0.96f
+        !glass.isDarkGlass -> (glass.glassOpacity.coerceAtLeast(0.76f) + elevatedAlphaBoost).coerceIn(0.82f, 0.95f)
+        glass.hasCustomWallpaper -> (glass.glassOpacity + elevatedAlphaBoost).coerceIn(0.62f, 0.92f)
+        else -> (glass.glassOpacity + elevatedAlphaBoost).coerceIn(0.46f, 0.90f)
+    }
+
     val rimTop = if (glass.isDarkGlass) GlassRimDarkTop else GlassRimLightTop
     val rimBottom = if (glass.isDarkGlass) GlassRimDarkBottom else GlassRimLightBottom
 
-    val fillBrush = remember(baseFill, effectiveAlpha, glass.accent, glass.isDarkGlass) {
+    val fillBrush = remember(blendedBase, effectiveAlpha, glass.accent, glass.isDarkGlass, opaqueOverlay) {
+        val midAlpha = if (opaqueOverlay) 0.95f else (effectiveAlpha - 0.03f).coerceAtLeast(0.40f)
+        val tailColor = lerp(blendedBase, glass.accent, if (glass.isDarkGlass) 0.12f else 0.07f)
+        val tailAlpha = if (opaqueOverlay) 0.94f else (effectiveAlpha - 0.05f).coerceAtLeast(0.38f)
         Brush.linearGradient(
             colors = listOf(
-                baseFill.copy(alpha = effectiveAlpha),
-                baseFill.copy(alpha = (effectiveAlpha - 0.10f).coerceAtLeast(0.10f)),
-                glass.accent.copy(alpha = if (glass.isDarkGlass) 0.11f else 0.08f)
+                blendedBase.copy(alpha = effectiveAlpha),
+                blendedBase.copy(alpha = midAlpha),
+                tailColor.copy(alpha = tailAlpha)
             )
         )
     }
 
-    val rimBrush = remember(rimTop, rimBottom, glass.accent, glass.isDarkGlass) {
+    val rimBrush = remember(rimTop, rimBottom, glass.accent, glass.isDarkGlass, opaqueOverlay) {
         Brush.linearGradient(
             colors = listOf(
-                rimTop.copy(alpha = if (glass.isDarkGlass) 0.62f else 0.90f),
-                glass.accent.copy(alpha = if (glass.isDarkGlass) 0.30f else 0.24f),
+                rimTop.copy(alpha = if (glass.isDarkGlass) 0.65f else 0.96f),
+                glass.accent.copy(alpha = if (opaqueOverlay) 0.42f else if (glass.isDarkGlass) 0.30f else 0.28f),
                 rimBottom
             )
         )

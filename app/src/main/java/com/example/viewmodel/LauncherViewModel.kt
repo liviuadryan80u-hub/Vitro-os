@@ -420,12 +420,14 @@ class LauncherViewModel(
             val result = DynamicPaletteExtractor.copyWallpaperAndExtractHex(appContext, sourceUri)
             if (result != null) {
                 val (localUri, hex) = result
-                val isDark = DynamicPaletteExtractor.detectLocalWallpaperIsDark(localUri)
+                val analysis = DynamicPaletteExtractor.analyzeLocalWallpaper(localUri)
                 val current = effectiveSettings()
                 updateSettings(current.copy(customWallpaperUri = localUri))
                 extrasStore.setDynamicPalette(extrasState.value.useDynamicWallpaperPalette, hex)
-                extrasStore.setCustomWallpaperIsDark(isDark)
-                _statusBanner.value = "Fundal aplicat și paletă extrasă ($hex)."
+                extrasStore.setCustomWallpaperIsDark(analysis.isDark)
+                extrasStore.setWallpaperDimAlpha(analysis.recommendedDimAlpha)
+                val contrastLabel = if (analysis.isDark) "text deschis" else "text închis"
+                _statusBanner.value = "Fundal aplicat • auto-contrast ($contrastLabel, $hex)."
             } else {
                 _statusBanner.value = "Nu s-a putut încărca imaginea aleasă."
             }

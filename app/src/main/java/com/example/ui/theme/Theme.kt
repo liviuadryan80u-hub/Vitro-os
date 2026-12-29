@@ -30,7 +30,12 @@ data class GlassVisualConfig(
         get() = customWallpaperUri.isNotBlank()
 
     val useLightTextOnWallpaper: Boolean
-        get() = isDarkGlass || (hasCustomWallpaper && customWallpaperIsDark)
+        get() = when {
+            hasCustomWallpaper -> customWallpaperIsDark
+            backdropPreset == "OBSIDIAN_NIGHT" -> true
+            backdropPreset == "AURORA_DAY" -> false
+            else -> isDarkGlass
+        }
 }
 
 val LocalGlassConfig = staticCompositionLocalOf { GlassVisualConfig() }
@@ -54,9 +59,10 @@ fun VitroOSTheme(
     wallpaperDimAlpha: Float = 0.24f,
     content: @Composable () -> Unit
 ) {
+    val resolvedAccent = if (darkTheme) accentColor else ensureDayContrastAccent(accentColor)
     val colorScheme = if (darkTheme) {
         darkColorScheme(
-            primary = accentColor,
+            primary = resolvedAccent,
             onPrimary = ObsidianBg,
             secondary = IndigoPrism,
             onSecondary = NightTextPrimary,
@@ -72,7 +78,7 @@ fun VitroOSTheme(
         )
     } else {
         lightColorScheme(
-            primary = accentColor,
+            primary = resolvedAccent,
             onPrimary = FrostSurface,
             secondary = CyanCrystal,
             onSecondary = FrostSurface,
@@ -90,8 +96,8 @@ fun VitroOSTheme(
 
     val glassConfig = GlassVisualConfig(
         isDarkGlass = darkTheme,
-        accent = accentColor,
-        glassOpacity = glassOpacity.coerceIn(0.14f, 0.88f),
+        accent = resolvedAccent,
+        glassOpacity = glassOpacity.coerceIn(0.14f, 0.90f),
         blurIntensity = if (batterySaverGlass) 0 else blurIntensity.coerceIn(0, 28),
         batterySaverGlass = batterySaverGlass,
         backdropPreset = backdropPreset,

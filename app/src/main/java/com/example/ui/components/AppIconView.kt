@@ -196,17 +196,17 @@ fun StyledAppIcon(
         if (iconStyle == IconStyle.FROSTED_MONO) {
             Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.22f else 0.56f),
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.08f else 0.28f),
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.15f else 0.42f)
+                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.22f else 0.76f),
+                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.08f else 0.56f),
+                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.15f else 0.66f)
                 )
             )
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.20f else 0.54f),
-                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.07f else 0.24f),
-                    glass.accent.copy(alpha = if (glass.isDarkGlass) 0.18f else 0.22f)
+                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.20f else 0.74f),
+                    Color.White.copy(alpha = if (glass.isDarkGlass) 0.07f else 0.52f),
+                    if (glass.isDarkGlass) glass.accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.62f)
                 )
             )
         }

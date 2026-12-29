@@ -114,15 +114,16 @@ fun GlassPillExpandedCard(
 
     GlassSurface(
         shape = RoundedCornerShape(24.dp),
+        borderWidth = 1.2.dp,
         elevatedAlphaBoost = 0.36f,
+        opaqueOverlay = true,
         tintColor = if (glass.isDarkGlass) {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+            MaterialTheme.colorScheme.surface
         } else {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            MaterialTheme.colorScheme.surface
         },
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = 380.dp)
             .testTag("home_glass_pill_expanded")
     ) {
         Column(
