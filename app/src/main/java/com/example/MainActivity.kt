@@ -200,7 +200,11 @@ private fun VitroLauncherHost(
     val aiPersonalizationError by vm.aiPersonalizationError.collectAsStateWithLifecycle()
     val keyVerificationLoading by vm.keyVerificationLoading.collectAsStateWithLifecycle()
     val keyVerificationMessage by vm.keyVerificationMessage.collectAsStateWithLifecycle()
+    val searchAiLoading by vm.searchAiLoading.collectAsStateWithLifecycle()
+    val searchAiAnswer by vm.searchAiAnswer.collectAsStateWithLifecycle()
+    val searchAiError by vm.searchAiError.collectAsStateWithLifecycle()
     var settingsInitialTab by remember { mutableStateOf(0) }
+    var pendingFreeMovePkg by remember { mutableStateOf<String?>(null) }
 
     val settings = (settingsState as? UiState.Success)?.data ?: vm.effectiveSettings()
     val vault = (vaultState as? UiState.Success)?.data ?: vm.effectiveVault()
@@ -259,7 +263,9 @@ private fun VitroLauncherHost(
         blurIntensity = todayTheme.blurIntensity.toInt(),
         batterySaverGlass = settings.batterySaverGlass,
         backdropPreset = if (settings.customWallpaperUri.isNotBlank()) "CUSTOM" else todayTheme.backdropPreset,
-        customWallpaperUri = settings.customWallpaperUri
+        customWallpaperUri = settings.customWallpaperUri,
+        customWallpaperIsDark = extras.customWallpaperIsDark,
+        wallpaperDimAlpha = extras.wallpaperDimAlpha
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             LiquidGlassBackdrop()
@@ -324,7 +330,14 @@ private fun VitroLauncherHost(
                         onCycleClockAlignment = vm::cycleClockAlignment,
                         onAdjustGridColumns = vm::adjustHomeGridColumns,
                         onAdjustRowsPageOne = vm::adjustHomeRowsPageOne,
+                        onAdjustHomePageCount = vm::adjustHomePageCount,
+                        onToggleHomeLayoutLocked = vm::toggleHomeLayoutLocked,
                         onResetHomeLayout = vm::resetHomeLayout,
+                        externalMovePackage = pendingFreeMovePkg,
+                        onClearExternalMovePackage = { pendingFreeMovePkg = null },
+                        onMoveOrSwapHomeSlot = vm::moveOrSwapHomeSlot,
+                        onPlaceAppInHomeSlot = vm::placeAppInHomeSlot,
+                        onClearHomeSlot = vm::clearHomeSlot,
                         onOpenFolder = { activeFolder = it },
                         onToggleBatterySaver = {
                             vm.updateSettings(settings.copy(batterySaverGlass = !settings.batterySaverGlass))
@@ -361,6 +374,11 @@ private fun VitroLauncherHost(
                         notifications = notifications,
                         secretVaultCode = extras.secretVaultCode,
                         iconStyle = IconStyle.fromRaw(settings.activeIconStyle),
+                        searchAiLoading = searchAiLoading,
+                        searchAiAnswer = searchAiAnswer,
+                        searchAiError = searchAiError,
+                        onAskGemini = vm::askGeminiSearch,
+                        onClearGemini = vm::clearSearchAi,
                         onClose = vm::closeOverlay,
                         onLaunchApp = safeLaunchApp,
                         onWebSearch = vm::openWebSearch,
@@ -442,7 +460,9 @@ private fun VitroLauncherHost(
                         keyVerificationLoading = keyVerificationLoading,
                         keyVerificationMessage = keyVerificationMessage,
                         onSavePersonalGeminiKey = vm::setPersonalGeminiApiKey,
-                        onVerifyPersonalGeminiKey = vm::verifyAndSavePersonalGeminiApiKey
+                        onVerifyPersonalGeminiKey = vm::verifyAndSavePersonalGeminiApiKey,
+                        wallpaperDimAlpha = extras.wallpaperDimAlpha,
+                        onChangeWallpaperDimAlpha = vm::setWallpaperDimAlpha
                     )
                 }
             }
@@ -465,6 +485,11 @@ private fun VitroLauncherHost(
                     onToggleLocked = { vm.toggleLockedApp(app.packageName) },
                     onMoveHomeLeft = { vm.movePinnedApp(app.packageName, -1) },
                     onMoveHomeRight = { vm.movePinnedApp(app.packageName, +1) },
+                    onStartFreeMove = {
+                        pendingFreeMovePkg = app.packageName
+                        activeFolder = null
+                        vm.closeOverlay()
+                    },
                     onOpenInfo = { vm.openAppInfo(app.packageName) },
                     onUninstall = { vm.uninstallApp(app.packageName) }
                 )

@@ -61,6 +61,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -88,13 +90,18 @@ fun GlassClockHeader(
         SimpleDateFormat("EEEE, d MMMM", Locale("ro", "RO")).format(now)
             .replaceFirstChar { it.uppercase() }
     }
-    val dayShort = VitroDefaults.dayLabelsRo[todayTheme.dayOfWeek] ?: "Astăzi"
-    val scaledSp = (48f * clockScale).coerceIn(34f, 66f).sp
+    val scaledSp = (46f * clockScale).coerceIn(32f, 64f).sp
     val textAlignHoriz = when (clockAlignment) {
         "CENTER" -> Alignment.CenterHorizontally
         "END" -> Alignment.End
         else -> Alignment.Start
     }
+    val useLightText = glass.useLightTextOnWallpaper
+    val textShadow = Shadow(
+        color = if (useLightText) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.70f),
+        offset = Offset(0f, 2f),
+        blurRadius = 8f
+    )
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -125,14 +132,15 @@ fun GlassClockHeader(
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontFeatureSettings = "tnum",
                     fontSize = scaledSp,
-                    lineHeight = scaledSp * 1.06f
+                    lineHeight = scaledSp * 1.04f,
+                    shadow = textShadow
                 ),
-                color = if (glass.isDarkGlass) Color.White else MaterialTheme.colorScheme.onBackground
+                color = if (useLightText) Color.White else MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "$dateText • $dayShort",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (glass.isDarkGlass) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                text = dateText,
+                style = MaterialTheme.typography.bodyMedium.copy(shadow = textShadow),
+                color = if (useLightText) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -220,12 +228,12 @@ fun SmartWidgetStack(
 ) {
     val glass = LocalGlassConfig.current
     var activeTab by remember { mutableStateOf(0) } // 0=AI Focus, 1=Notificări, 2=Sistem
-    val innerPad = (12f * compactScale).coerceIn(8f, 18f).dp
+    val innerPad = (10f * compactScale).coerceIn(7f, 16f).dp
 
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        elevatedAlphaBoost = 0.04f
+        shape = RoundedCornerShape(22.dp),
+        elevatedAlphaBoost = 0.08f
     ) {
         Column(modifier = Modifier.padding(innerPad)) {
             Row(
@@ -386,7 +394,11 @@ private fun AiFocusWidgetBody(
                         else -> "Alege Gemini AI sau „Sortează local” pentru organizare instantă."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (!aiError.isNullOrBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (!aiError.isNullOrBlank()) {
+                        if (glass.isDarkGlass) Color(0xFFFF8A9B) else Color(0xFFB91C1C)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

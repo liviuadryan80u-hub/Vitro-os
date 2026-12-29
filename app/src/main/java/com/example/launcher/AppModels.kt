@@ -141,6 +141,11 @@ data class VitroExtrasState(
     val homeBlockOrder: List<String> = DEFAULT_HOME_BLOCK_ORDER,
     val homeBlockScales: Map<String, Float> = emptyMap(),
     val clockAlignment: String = "START",
-    val homeRowsPageOne: Int = 2
+    val homeRowsPageOne: Int = 2,
+    val homeGridSlots: Map<Int, List<String>> = emptyMap(),
+    val homePageCount: Int = 2,
+    val homeLayoutLocked: Boolean = false,
+    val wallpaperDimAlpha: Float = 0.24f,
+    val customWallpaperIsDark: Boolean = true
 )
 

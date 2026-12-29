@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -74,7 +76,7 @@ fun AppIconItem(
                     onLongClick()
                 }
             )
-            .padding(horizontal = 4.dp, vertical = 5.dp),
+            .padding(horizontal = 3.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -132,11 +134,17 @@ fun AppIconItem(
         }
 
         if (showLabel) {
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(4.dp))
+            val useLightText = glass.useLightTextOnWallpaper
+            val labelShadow = Shadow(
+                color = if (useLightText) Color.Black.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.65f),
+                offset = Offset(0f, 1.5f),
+                blurRadius = 6f
+            )
             Text(
                 text = app.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (glass.isDarkGlass) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.labelMedium.copy(shadow = labelShadow),
+                color = if (useLightText) Color.White.copy(alpha = 0.96f) else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,

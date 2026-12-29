@@ -107,6 +107,47 @@ object DynamicPaletteExtractor {
         val rgb = Color.HSVToColor(hsv) and 0xFFFFFF
         return String.format("#%06X", rgb)
     }
+
+    suspend fun detectLocalWallpaperIsDark(wallpaperUri: String): Boolean = withContext(Dispatchers.IO) {
+        if (wallpaperUri.isBlank()) return@withContext true
+        try {
+            val path = Uri.parse(wallpaperUri).path ?: return@withContext true
+            val file = File(path)
+            if (!file.exists()) return@withContext true
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 64 || bounds.outHeight / sample > 64) {
+                sample *= 2
+            }
+            val bmp = BitmapFactory.decodeFile(
+                file.absolutePath,
+                BitmapFactory.Options().apply { inSampleSize = sample }
+            ) ?: return@withContext true
+            var lumSum = 0.0
+            var count = 0
+            val stepX = (bmp.width / 16).coerceAtLeast(1)
+            val stepY = (bmp.height / 16).coerceAtLeast(1)
+            var y = 0
+            while (y < bmp.height) {
+                var x = 0
+                while (x < bmp.width) {
+                    val px = bmp.getPixel(x, y)
+                    val r = Color.red(px) / 255.0
+                    val g = Color.green(px) / 255.0
+                    val b = Color.blue(px) / 255.0
+                    lumSum += (0.299 * r + 0.587 * g + 0.114 * b)
+                    count++
+                    x += stepX
+                }
+                y += stepY
+            }
+            bmp.recycle()
+            if (count == 0) true else (lumSum / count) < 0.62
+        } catch (_: Exception) {
+            true
+        }
+    }
 }
 
 /**

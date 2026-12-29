@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Shortcut
 import androidx.compose.material.icons.rounded.Visibility
@@ -70,6 +71,7 @@ fun AppContextMenuSheet(
     onToggleLocked: () -> Unit,
     onMoveHomeLeft: (() -> Unit)? = null,
     onMoveHomeRight: (() -> Unit)? = null,
+    onStartFreeMove: (() -> Unit)? = null,
     onOpenInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
@@ -220,6 +222,13 @@ fun AppContextMenuSheet(
                         }
                     }
                 }
+            }
+            if (onStartFreeMove != null) {
+                ContextRow(
+                    icon = Icons.Rounded.OpenWith,
+                    label = "Mută liber pe ecranul Home",
+                    onClick = { onStartFreeMove(); onDismiss() }
+                )
             }
             ContextRow(
                 icon = Icons.Rounded.PushPin,

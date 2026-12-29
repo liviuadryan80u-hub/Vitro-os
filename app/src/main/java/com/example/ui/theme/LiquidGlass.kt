@@ -87,9 +87,11 @@ fun LiquidGlassBackdrop(
 
     val accent = glass.accent
     val secondaryAura = if (glass.isDarkGlass) Color(0xFF818CF8) else Color(0xFF38BDF8)
-    val scrimBase = if (glass.isDarkGlass) GlassScrimNight else GlassScrimDay
+    val scrimBase = if (glass.useLightTextOnWallpaper) GlassScrimNight else GlassScrimDay
     val scrimAlpha = if (darkenForOverlay) {
-        if (glass.isDarkGlass) 0.72f else 0.70f
+        if (glass.isDarkGlass) 0.74f else 0.72f
+    } else if (glass.hasCustomWallpaper) {
+        glass.wallpaperDimAlpha.coerceIn(0.04f, 0.65f)
     } else {
         if (glass.isDarkGlass) 0.22f else 0.12f
     }
@@ -156,7 +158,20 @@ fun LiquidGlassBackdrop(
                             center = secondaryCenter
                         )
                     }
-                    drawRect(color = scrimBase.copy(alpha = scrimAlpha))
+                    if (glass.hasCustomWallpaper && !darkenForOverlay) {
+                        // Gentle vertical gradient vignette keeps clock & bottom dock crisp while letting the center image shine
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    scrimBase.copy(alpha = (scrimAlpha + 0.12f).coerceAtMost(0.75f)),
+                                    scrimBase.copy(alpha = (scrimAlpha * 0.55f).coerceAtLeast(0.02f)),
+                                    scrimBase.copy(alpha = (scrimAlpha + 0.14f).coerceAtMost(0.75f))
+                                )
+                            )
+                        )
+                    } else {
+                        drawRect(color = scrimBase.copy(alpha = scrimAlpha))
+                    }
                 }
         )
     }
@@ -176,7 +191,12 @@ fun GlassSurface(
 ) {
     val glass = LocalGlassConfig.current
     val baseFill = tintColor ?: if (glass.isDarkGlass) GlassFillNight else GlassFillDay
-    val effectiveAlpha = (glass.glassOpacity + elevatedAlphaBoost).coerceIn(0.12f, 0.92f)
+    val minWallpaperAlpha = if (glass.hasCustomWallpaper) {
+        if (glass.isDarkGlass) 0.56f else 0.72f
+    } else {
+        0.12f
+    }
+    val effectiveAlpha = (glass.glassOpacity + elevatedAlphaBoost).coerceIn(minWallpaperAlpha, 0.94f)
     val rimTop = if (glass.isDarkGlass) GlassRimDarkTop else GlassRimLightTop
     val rimBottom = if (glass.isDarkGlass) GlassRimDarkBottom else GlassRimLightBottom
 

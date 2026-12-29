@@ -160,6 +160,15 @@ class LauncherViewModel(
     private val _keyVerificationMessage = MutableStateFlow<Pair<Boolean, String>?>(null)
     val keyVerificationMessage: StateFlow<Pair<Boolean, String>?> = _keyVerificationMessage.asStateFlow()
 
+    private val _searchAiLoading = MutableStateFlow(false)
+    val searchAiLoading: StateFlow<Boolean> = _searchAiLoading.asStateFlow()
+
+    private val _searchAiAnswer = MutableStateFlow<String?>(null)
+    val searchAiAnswer: StateFlow<String?> = _searchAiAnswer.asStateFlow()
+
+    private val _searchAiError = MutableStateFlow<String?>(null)
+    val searchAiError: StateFlow<String?> = _searchAiError.asStateFlow()
+
     val extrasState: StateFlow<VitroExtrasState> = extrasStore.extrasFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), VitroExtrasState())
 
@@ -203,6 +212,13 @@ class LauncherViewModel(
                     if (hasInitialLoadStarted && packPkg != loadedIconPack) {
                         loadedIconPack = packPkg
                         _rawApps.value = appManager.loadInstalledApps(packPkg)
+                    }
+                    val wpUri = state.data?.customWallpaperUri.orEmpty()
+                    if (wpUri.isNotBlank()) {
+                        val isDark = DynamicPaletteExtractor.detectLocalWallpaperIsDark(wpUri)
+                        if (isDark != extrasState.value.customWallpaperIsDark) {
+                            extrasStore.setCustomWallpaperIsDark(isDark)
+                        }
                     }
                 }
             }
@@ -404,9 +420,11 @@ class LauncherViewModel(
             val result = DynamicPaletteExtractor.copyWallpaperAndExtractHex(appContext, sourceUri)
             if (result != null) {
                 val (localUri, hex) = result
+                val isDark = DynamicPaletteExtractor.detectLocalWallpaperIsDark(localUri)
                 val current = effectiveSettings()
                 updateSettings(current.copy(customWallpaperUri = localUri))
                 extrasStore.setDynamicPalette(extrasState.value.useDynamicWallpaperPalette, hex)
+                extrasStore.setCustomWallpaperIsDark(isDark)
                 _statusBanner.value = "Fundal aplicat și paletă extrasă ($hex)."
             } else {
                 _statusBanner.value = "Nu s-a putut încărca imaginea aleasă."
@@ -1088,6 +1106,102 @@ class LauncherViewModel(
         viewModelScope.launch {
             extrasStore.resetHomeLayout()
             _statusBanner.value = "Aspectul Home a fost resetat la valorile optime."
+        }
+    }
+
+    fun moveOrSwapHomeSlot(
+        fromPage: Int,
+        fromSlot: Int,
+        toPage: Int,
+        toSlot: Int,
+        seededPages: List<List<String>>
+    ) {
+        if (fromPage == toPage && fromSlot == toSlot) return
+        val mutable = seededPages.mapIndexed { idx, list -> idx to list.toMutableList() }.toMap().toMutableMap()
+        val srcList = mutable[fromPage] ?: return
+        val dstList = mutable[toPage] ?: return
+        if (fromSlot !in srcList.indices || toSlot !in dstList.indices) return
+        val srcPkg = srcList[fromSlot]
+        val dstPkg = dstList[toSlot]
+        srcList[fromSlot] = dstPkg
+        dstList[toSlot] = srcPkg
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomeGridSlots(mutable)
+        }
+    }
+
+    fun placeAppInHomeSlot(
+        pageIndex: Int,
+        slotIndex: Int,
+        packageName: String,
+        seededPages: List<List<String>>
+    ) {
+        val mutable = seededPages.mapIndexed { idx, list -> idx to list.toMutableList() }.toMap().toMutableMap()
+        val pageList = mutable[pageIndex] ?: return
+        if (slotIndex !in pageList.indices) return
+        pageList[slotIndex] = packageName
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomeGridSlots(mutable)
+        }
+    }
+
+    fun clearHomeSlot(
+        pageIndex: Int,
+        slotIndex: Int,
+        seededPages: List<List<String>>
+    ) {
+        val mutable = seededPages.mapIndexed { idx, list -> idx to list.toMutableList() }.toMap().toMutableMap()
+        val pageList = mutable[pageIndex] ?: return
+        if (slotIndex !in pageList.indices) return
+        pageList[slotIndex] = ""
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomeGridSlots(mutable)
+        }
+    }
+
+    fun adjustHomePageCount(delta: Int) {
+        val next = (extrasState.value.homePageCount + delta).coerceIn(1, 5)
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch { extrasStore.setHomePageCount(next) }
+    }
+
+    fun toggleHomeLayoutLocked() {
+        val next = !extrasState.value.homeLayoutLocked
+        HapticHelper.pulse(appContext, extrasState.value.hapticsEnabled, HapticHelper.Style.LIGHT)
+        viewModelScope.launch {
+            extrasStore.setHomeLayoutLocked(next)
+            _statusBanner.value = if (next) "Layout Home blocat." else "Layout Home deblocat."
+        }
+    }
+
+    fun setWallpaperDimAlpha(alpha: Float) {
+        viewModelScope.launch { extrasStore.setWallpaperDimAlpha(alpha) }
+    }
+
+    fun clearSearchAi() {
+        _searchAiAnswer.value = null
+        _searchAiError.value = null
+    }
+
+    fun askGeminiSearch(query: String) {
+        val clean = query.trim()
+        if (clean.length < 2 || _searchAiLoading.value) return
+        _searchAiLoading.value = true
+        _searchAiAnswer.value = null
+        _searchAiError.value = null
+        viewModelScope.launch {
+            aiService.askQuickQuestion(
+                question = clean,
+                personalApiKey = extrasState.value.personalGeminiApiKey
+            ).onSuccess { answer ->
+                _searchAiAnswer.value = answer
+            }.onFailure { err ->
+                _searchAiError.value = err.localizedMessage ?: "Nu am putut obține răspuns de la Gemini AI."
+            }
+            _searchAiLoading.value = false
         }
     }
 

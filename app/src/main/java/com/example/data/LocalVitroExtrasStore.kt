@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -49,6 +50,11 @@ class LocalVitroExtrasStore(private val context: Context) {
     private val keyHomeBlockScales = stringPreferencesKey("home_block_scales_json")
     private val keyClockAlignment = stringPreferencesKey("clock_alignment")
     private val keyHomeRowsPageOne = intPreferencesKey("home_rows_page_one")
+    private val keyHomeGridSlots = stringPreferencesKey("home_grid_slots_json")
+    private val keyHomePageCount = intPreferencesKey("home_page_count")
+    private val keyHomeLayoutLocked = booleanPreferencesKey("home_layout_locked")
+    private val keyWallpaperDimAlpha = floatPreferencesKey("wallpaper_dim_alpha")
+    private val keyCustomWallpaperIsDark = booleanPreferencesKey("custom_wallpaper_is_dark")
 
     val extrasFlow: Flow<VitroExtrasState> = context.vitroExtrasDataStore.data.map { prefs ->
         VitroExtrasState(
@@ -74,7 +80,12 @@ class LocalVitroExtrasStore(private val context: Context) {
             homeBlockOrder = normalizeHomeOrder(parseStringList(prefs[keyHomeBlockOrder].orEmpty())),
             homeBlockScales = parseFloatMap(prefs[keyHomeBlockScales].orEmpty()),
             clockAlignment = prefs[keyClockAlignment].orEmpty().ifBlank { "START" },
-            homeRowsPageOne = (prefs[keyHomeRowsPageOne] ?: 2).coerceIn(1, 4)
+            homeRowsPageOne = (prefs[keyHomeRowsPageOne] ?: 2).coerceIn(1, 5),
+            homeGridSlots = parseHomeGridSlots(prefs[keyHomeGridSlots].orEmpty()),
+            homePageCount = (prefs[keyHomePageCount] ?: 2).coerceIn(1, 5),
+            homeLayoutLocked = prefs[keyHomeLayoutLocked] ?: false,
+            wallpaperDimAlpha = (prefs[keyWallpaperDimAlpha] ?: 0.24f).coerceIn(0f, 0.65f),
+            customWallpaperIsDark = prefs[keyCustomWallpaperIsDark] ?: true
         )
     }
 
@@ -283,7 +294,27 @@ class LocalVitroExtrasStore(private val context: Context) {
     }
 
     suspend fun setHomeRowsPageOne(rows: Int) {
-        context.vitroExtrasDataStore.edit { it[keyHomeRowsPageOne] = rows.coerceIn(1, 4) }
+        context.vitroExtrasDataStore.edit { it[keyHomeRowsPageOne] = rows.coerceIn(1, 5) }
+    }
+
+    suspend fun setHomeGridSlots(slots: Map<Int, List<String>>) {
+        context.vitroExtrasDataStore.edit { it[keyHomeGridSlots] = serializeHomeGridSlots(slots) }
+    }
+
+    suspend fun setHomePageCount(count: Int) {
+        context.vitroExtrasDataStore.edit { it[keyHomePageCount] = count.coerceIn(1, 5) }
+    }
+
+    suspend fun setHomeLayoutLocked(locked: Boolean) {
+        context.vitroExtrasDataStore.edit { it[keyHomeLayoutLocked] = locked }
+    }
+
+    suspend fun setWallpaperDimAlpha(alpha: Float) {
+        context.vitroExtrasDataStore.edit { it[keyWallpaperDimAlpha] = alpha.coerceIn(0f, 0.65f) }
+    }
+
+    suspend fun setCustomWallpaperIsDark(isDark: Boolean) {
+        context.vitroExtrasDataStore.edit { it[keyCustomWallpaperIsDark] = isDark }
     }
 
     suspend fun resetHomeLayout() {
@@ -292,8 +323,42 @@ class LocalVitroExtrasStore(private val context: Context) {
             prefs.remove(keyHomeBlockScales)
             prefs.remove(keyClockAlignment)
             prefs.remove(keyHomeRowsPageOne)
+            prefs.remove(keyHomeGridSlots)
+            prefs.remove(keyHomePageCount)
+            prefs.remove(keyHomeLayoutLocked)
         }
     }
+
+    private fun parseHomeGridSlots(raw: String): Map<Int, List<String>> {
+        if (raw.isBlank()) return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<Int, List<String>>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val page = k.toIntOrNull() ?: continue
+                val arr = obj.optJSONArray(k) ?: continue
+                val list = buildList {
+                    for (i in 0 until arr.length()) {
+                        add(arr.optString(i, ""))
+                    }
+                }
+                result[page] = list
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun serializeHomeGridSlots(slots: Map<Int, List<String>>): String = JSONObject().apply {
+        slots.forEach { (page, list) ->
+            put(page.toString(), JSONArray().apply {
+                list.forEach { put(it) }
+            })
+        }
+    }.toString()
 
     private fun normalizeHomeOrder(raw: List<String>): List<String> {
         val valid = raw.filter { it in DEFAULT_HOME_BLOCK_ORDER }.distinct()

@@ -29,9 +29,9 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "VitroGeminiAi"
-private const val PRIMARY_TIMEOUT_MS = 25_000L
-private const val FALLBACK_TIMEOUT_MS = 35_000L
-private val AI_STUDIO_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash")
+private const val PRIMARY_TIMEOUT_MS = 30_000L
+private const val FALLBACK_TIMEOUT_MS = 45_000L
+private val AI_STUDIO_MODELS = listOf("gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -187,9 +187,12 @@ class GeminiAiService {
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(12, TimeUnit.SECONDS)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(55, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(65, TimeUnit.SECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
     }
 
@@ -340,7 +343,7 @@ class GeminiAiService {
         val jsonMediaType = "application/json; charset=utf-8".toMediaType()
         val initialList = (discoveredAiStudioModels + AI_STUDIO_MODELS).distinct()
 
-        suspend fun tryModel(modelName: String): String? {
+        suspend fun tryModel(modelName: String, forceFreshConnection: Boolean = false): String? {
             currentCoroutineContext().ensureActive()
             val generationConfigObj = JSONObject().apply {
                 put("maxOutputTokens", maxTokens)
@@ -358,11 +361,14 @@ class GeminiAiService {
                 put("generationConfig", generationConfigObj)
             }.toString()
 
-            val request = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
                 .addHeader("x-goog-api-key", cleanKey)
                 .post(bodyJson.toRequestBody(jsonMediaType))
-                .build()
+            if (forceFreshConnection) {
+                reqBuilder.addHeader("Connection", "close")
+            }
+            val request = reqBuilder.build()
 
             try {
                 httpClient.newCall(request).execute().use { response ->
@@ -383,7 +389,8 @@ class GeminiAiService {
                             }
                         }
                         if (out.isNotBlank()) return out
-                        throw IllegalStateException("Modelul $modelName a returnat un răspuns gol.")
+                        lastError = IllegalStateException("Modelul $modelName a returnat un răspuns gol.")
+                        return null
                     }
 
                     val apiErrMsg = try {
@@ -421,7 +428,17 @@ class GeminiAiService {
             } catch (e: SecurityException) {
                 throw e
             } catch (e: IOException) {
-                throw IOException("Nu s-a putut contacta Google AI Studio. Verifică conexiunea la internet.", e)
+                Log.w(TAG, "AI Studio network/IO error on $modelName (fresh=$forceFreshConnection): ${e.javaClass.simpleName}: ${e.message}", e)
+                if (!forceFreshConnection) {
+                    httpClient.connectionPool.evictAll()
+                    return tryModel(modelName, forceFreshConnection = true)
+                }
+                val netMsg = when (e) {
+                    is java.net.SocketTimeoutException -> "Serverul Google AI Studio a răspuns prea lent (timeout). Atinge pentru reîncercare."
+                    is java.net.UnknownHostException -> "Nu s-a putut rezolva adresa Google AI Studio. Verifică DNS/Wi-Fi sau datele mobile."
+                    else -> "Conexiune întreruptă cu Google AI Studio (${e.javaClass.simpleName}). Verifică internetul și reîncearcă."
+                }
+                lastError = IOException(netMsg, e)
             }
             return null
         }
@@ -716,6 +733,44 @@ class GeminiAiService {
             val rawMsg = e.localizedMessage.orEmpty()
             val friendly = if ("app check" in rawMsg.lowercase()) {
                 Exception("Pentru Gemini AI pe telefon, adaugă cheia ta personală Google AI Studio în Setări → Sistem & Cloud, sau autorizează token-ul App Check în Firebase Console.")
+            } else {
+                e
+            }
+            Result.failure(friendly)
+        }
+    }
+
+    suspend fun askQuickQuestion(
+        question: String,
+        personalApiKey: String = ""
+    ): Result<String> {
+        val cleanQ = question.trim().take(320)
+        if (cleanQ.isBlank()) {
+            return Result.failure(IllegalArgumentException("Scrie o întrebare pentru Gemini AI."))
+        }
+        return try {
+            val prompt = "Răspunde clar, concis (maxim 3 propoziții) și util în limba română la întrebarea utilizatorului:\n$cleanQ"
+            val answer = if (personalApiKey.isNotBlank()) {
+                callAiStudioDirect(
+                    apiKey = personalApiKey,
+                    prompt = prompt,
+                    responseSchema = null,
+                    maxTokens = 512
+                )
+            } else {
+                val quickModel = Firebase.ai.generativeModel(modelName = "gemini-3.5-flash-lite")
+                withTimeout(PRIMARY_TIMEOUT_MS) {
+                    quickModel.generateContent(prompt).text.orEmpty()
+                }
+            }
+            if (answer.isNotBlank()) Result.success(answer.trim())
+            else Result.failure(IllegalStateException("Gemini AI nu a returnat un răspuns."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val rawMsg = e.localizedMessage.orEmpty()
+            val friendly = if ("app check" in rawMsg.lowercase()) {
+                Exception("Adaugă cheia ta Google AI Studio în Setări → Sistem & Cloud pentru întrebări directe din Căutare.")
             } else {
                 e
             }

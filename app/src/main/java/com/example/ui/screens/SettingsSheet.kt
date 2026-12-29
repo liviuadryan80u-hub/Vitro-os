@@ -145,7 +145,9 @@ fun SettingsSheet(
     keyVerificationLoading: Boolean = false,
     keyVerificationMessage: Pair<Boolean, String>? = null,
     onSavePersonalGeminiKey: (String) -> Unit = {},
-    onVerifyPersonalGeminiKey: (String) -> Unit = {}
+    onVerifyPersonalGeminiKey: (String) -> Unit = {},
+    wallpaperDimAlpha: Float = 0.24f,
+    onChangeWallpaperDimAlpha: (Float) -> Unit = {}
 ) {
     BackHandler(onBack = onClose)
     val context = LocalContext.current
@@ -437,6 +439,17 @@ fun SettingsSheet(
                                         Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text("Alege fundal din galerie (Photo Picker)")
+                                    }
+                                    if (settings.customWallpaperUri.isNotBlank()) {
+                                        Text(
+                                            text = "Contrast / întunecare fundal: ${(wallpaperDimAlpha * 100).toInt()}%",
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                        Slider(
+                                            value = wallpaperDimAlpha,
+                                            onValueChange = onChangeWallpaperDimAlpha,
+                                            valueRange = 0f..0.60f
+                                        )
                                     }
                                     SettingSwitchRow(
                                         title = "Paletă dinamică din wallpaper",
@@ -977,7 +990,7 @@ fun SettingsSheet(
                                         }
                                     }
                                     Text(
-                                        text = "VitroOS v1.4.2 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.5.0 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

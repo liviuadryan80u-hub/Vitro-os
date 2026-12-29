@@ -39,12 +39,21 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LocalGlassConfig
 
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+
 @Composable
 fun HomeEditToolbar(
     gridColumns: Int,
     homeRowsPageOne: Int,
+    homePageCount: Int,
+    layoutLocked: Boolean,
+    selectedAppLabel: String? = null,
     onAdjustColumns: (Int) -> Unit,
     onAdjustRows: (Int) -> Unit,
+    onAdjustPages: (Int) -> Unit,
+    onToggleLock: () -> Unit,
+    onCancelSelection: () -> Unit = {},
     onResetLayout: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
@@ -53,8 +62,8 @@ fun HomeEditToolbar(
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        tintColor = glass.accent.copy(alpha = 0.20f),
-        elevatedAlphaBoost = 0.10f
+        tintColor = glass.accent.copy(alpha = 0.22f),
+        elevatedAlphaBoost = 0.14f
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -66,11 +75,19 @@ fun HomeEditToolbar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Mod Editare Home",
+                    text = if (selectedAppLabel != null) "Mută: $selectedAppLabel" else "Editare liberă Home",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MiniCircleIconButton(
+                        icon = if (layoutLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        description = if (layoutLocked) "Deblochează layout" else "Blochează layout",
+                        onClick = onToggleLock
+                    )
                     Row(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -101,20 +118,37 @@ fun HomeEditToolbar(
                     }
                 }
             }
+            Text(
+                text = if (selectedAppLabel != null) {
+                    "Atinge orice căsuță liberă (+) sau altă aplicație pentru a schimba locul."
+                } else {
+                    "Trage aplicațiile sau atinge o aplicație + căsuță liberă. Apasă + pentru a adăuga."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(enabled = selectedAppLabel != null, onClick = onCancelSelection)
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StepperControl(
-                    label = "$gridColumns col.",
+                    label = "$gridColumns col",
                     onMinus = { onAdjustColumns(-1) },
                     onPlus = { onAdjustColumns(+1) }
                 )
                 StepperControl(
-                    label = "$homeRowsPageOne rânduri",
+                    label = "$homeRowsPageOne rând",
                     onMinus = { onAdjustRows(-1) },
                     onPlus = { onAdjustRows(+1) }
+                )
+                StepperControl(
+                    label = "$homePageCount pag",
+                    onMinus = { onAdjustPages(-1) },
+                    onPlus = { onAdjustPages(+1) }
                 )
             }
         }

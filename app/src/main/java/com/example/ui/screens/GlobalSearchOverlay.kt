@@ -54,9 +54,11 @@ import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
 
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.CircularProgressIndicator
 import com.example.launcher.LiveNotificationItem
 import com.example.launcher.SearchEnhancer
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +69,11 @@ fun GlobalSearchOverlay(
     notifications: List<LiveNotificationItem> = emptyList(),
     secretVaultCode: String = "",
     iconStyle: IconStyle,
+    searchAiLoading: Boolean = false,
+    searchAiAnswer: String? = null,
+    searchAiError: String? = null,
+    onAskGemini: (String) -> Unit = {},
+    onClearGemini: () -> Unit = {},
     onClose: () -> Unit,
     onLaunchApp: (InstalledApp) -> Unit,
     onWebSearch: (String) -> Unit,
@@ -155,7 +162,10 @@ fun GlobalSearchOverlay(
             ) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = {
+                        query = it
+                        onClearGemini()
+                    },
                     placeholder = { Text(stringResource(R.string.search_placeholder)) },
                     leadingIcon = {
                         Icon(
@@ -166,7 +176,7 @@ fun GlobalSearchOverlay(
                     },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
+                            IconButton(onClick = { query = ""; onClearGemini() }) {
                                 Icon(Icons.Rounded.Close, contentDescription = "Șterge")
                             }
                         }
@@ -408,6 +418,60 @@ fun GlobalSearchOverlay(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(14.dp)
                             )
+                        }
+                    }
+                }
+
+                if (query.trim().length >= 3) {
+                    item(key = "gemini_ask_card") {
+                        GlassSurface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !searchAiLoading) { onAskGemini(query.trim()) }
+                                .testTag("search_ask_gemini_button"),
+                            shape = RoundedCornerShape(18.dp),
+                            tintColor = glass.accent.copy(alpha = 0.18f)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (searchAiLoading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = glass.accent
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = glass.accent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = if (searchAiLoading) "Gemini AI gândește…" else "Întreabă Gemini AI: „${query.trim()}”",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = glass.accent
+                                    )
+                                }
+                                if (!searchAiAnswer.isNullOrBlank()) {
+                                    Text(
+                                        text = searchAiAnswer,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                } else if (!searchAiError.isNullOrBlank()) {
+                                    Text(
+                                        text = searchAiError,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
                         }
                     }
                 }

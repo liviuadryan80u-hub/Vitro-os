@@ -22,8 +22,16 @@ data class GlassVisualConfig(
     val blurIntensity: Int = 18,
     val batterySaverGlass: Boolean = false,
     val backdropPreset: String = "AUTO",
-    val customWallpaperUri: String = ""
-)
+    val customWallpaperUri: String = "",
+    val customWallpaperIsDark: Boolean = true,
+    val wallpaperDimAlpha: Float = 0.24f
+) {
+    val hasCustomWallpaper: Boolean
+        get() = customWallpaperUri.isNotBlank()
+
+    val useLightTextOnWallpaper: Boolean
+        get() = isDarkGlass || (hasCustomWallpaper && customWallpaperIsDark)
+}
 
 val LocalGlassConfig = staticCompositionLocalOf { GlassVisualConfig() }
 
@@ -42,6 +50,8 @@ fun VitroOSTheme(
     batterySaverGlass: Boolean = false,
     backdropPreset: String = "AUTO",
     customWallpaperUri: String = "",
+    customWallpaperIsDark: Boolean = true,
+    wallpaperDimAlpha: Float = 0.24f,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) {
@@ -85,7 +95,9 @@ fun VitroOSTheme(
         blurIntensity = if (batterySaverGlass) 0 else blurIntensity.coerceIn(0, 28),
         batterySaverGlass = batterySaverGlass,
         backdropPreset = backdropPreset,
-        customWallpaperUri = customWallpaperUri
+        customWallpaperUri = customWallpaperUri,
+        customWallpaperIsDark = customWallpaperIsDark,
+        wallpaperDimAlpha = wallpaperDimAlpha.coerceIn(0f, 0.65f)
     )
 
     CompositionLocalProvider(LocalGlassConfig provides glassConfig) {
