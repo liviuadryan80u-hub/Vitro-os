@@ -60,12 +60,15 @@ import com.example.ui.screens.AppDrawerOverlay
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.GlobalSearchOverlay
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.OnboardingSheet
 import com.example.ui.screens.PrivateVaultScreen
 import com.example.ui.screens.SettingsSheet
 import com.example.ui.theme.LiquidGlassBackdrop
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 import com.example.ui.theme.VitroOSTheme
 import com.example.ui.theme.parseHexColor
+import com.example.ui.theme.resolveVitroStrings
 import com.example.viewmodel.ActiveOverlay
 import com.example.viewmodel.LauncherViewModel
 import com.example.viewmodel.UiState
@@ -228,6 +231,7 @@ private fun VitroLauncherHost(
     val searchAiError by vm.searchAiError.collectAsStateWithLifecycle()
     var settingsInitialTab by remember { mutableStateOf(0) }
     var pendingFreeMovePkg by remember { mutableStateOf<String?>(null) }
+    var showOnboardingReplay by remember { mutableStateOf(false) }
 
     val settings = (settingsState as? UiState.Success)?.data ?: vm.effectiveSettings()
     val vault = (vaultState as? UiState.Success)?.data ?: vm.effectiveVault()
@@ -279,17 +283,38 @@ private fun VitroLauncherHost(
         }
     }
 
+    val isPowerSaveActive = remember(context, deviceStatus.batteryPercent, deviceStatus.charging) {
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            pm?.isPowerSaveMode == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+    val isLowRamDevice = remember(context) {
+        try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            am?.isLowRamDevice == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+    val autoEcoTriggered = extras.autoEcoOnBatterySaver && (isPowerSaveActive || isLowRamDevice)
+    val effectiveBatterySaverGlass = settings.batterySaverGlass || autoEcoTriggered
+    val vitroStrings = remember(extras.appLanguage) { resolveVitroStrings(extras.appLanguage) }
+
     VitroOSTheme(
         darkTheme = darkTheme,
         accentColor = accentColor,
         glassOpacity = todayTheme.glassOpacity.toFloat(),
         blurIntensity = todayTheme.blurIntensity.toInt(),
-        batterySaverGlass = settings.batterySaverGlass,
+        batterySaverGlass = effectiveBatterySaverGlass,
         backdropPreset = if (settings.customWallpaperUri.isNotBlank()) "CUSTOM" else todayTheme.backdropPreset,
         customWallpaperUri = settings.customWallpaperUri,
         customWallpaperIsDark = extras.customWallpaperIsDark,
         wallpaperDimAlpha = extras.wallpaperDimAlpha
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalVitroStrings provides vitroStrings) {
         val glass = LocalGlassConfig.current
         val view = LocalView.current
         val lightSystemBars = when (overlay) {
@@ -518,7 +543,13 @@ private fun VitroLauncherHost(
                         onSavePersonalGeminiKey = vm::setPersonalGeminiApiKey,
                         onVerifyPersonalGeminiKey = vm::verifyAndSavePersonalGeminiApiKey,
                         wallpaperDimAlpha = extras.wallpaperDimAlpha,
-                        onChangeWallpaperDimAlpha = vm::setWallpaperDimAlpha
+                        onChangeWallpaperDimAlpha = vm::setWallpaperDimAlpha,
+                        appLanguage = extras.appLanguage,
+                        autoEcoOnBatterySaver = extras.autoEcoOnBatterySaver,
+                        autoEcoTriggered = autoEcoTriggered,
+                        onSelectLanguage = vm::setAppLanguage,
+                        onToggleAutoEcoOnBatterySaver = vm::setAutoEcoOnBatterySaver,
+                        onOpenOnboarding = { showOnboardingReplay = true }
                     )
                 }
             }
@@ -569,6 +600,23 @@ private fun VitroLauncherHost(
                     onDeleteFolder = { vm.deleteFolder(latestFolder.id) }
                 )
             }
+
+            if (!extras.onboardingCompleted || showOnboardingReplay) {
+                OnboardingSheet(
+                    appLanguage = extras.appLanguage,
+                    deviceStatus = deviceStatus,
+                    onSelectLanguage = vm::setAppLanguage,
+                    onApplyVisualPreset = vm::applyVisualPreset,
+                    onOpenNotificationAccess = vm::openNotificationSettings,
+                    onOpenUsageAccess = vm::openUsageSettings,
+                    onOpenDefaultLauncherFallback = vm::openDefaultLauncherSettings,
+                    onComplete = {
+                        showOnboardingReplay = false
+                        vm.completeOnboarding()
+                    }
+                )
+            }
+        }
         }
     }
 }

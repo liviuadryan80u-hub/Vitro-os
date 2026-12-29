@@ -205,6 +205,9 @@ data class VitroExtrasState(
     val wallpaperPlaylistUris: List<String> = emptyList(),
     val wallpaperRotationIntervalHours: Int = 2,
     val wallpaperLastChangedMs: Long = 0L,
-    val autoThemeFromWallpaper: Boolean = true
+    val autoThemeFromWallpaper: Boolean = true,
+    val appLanguage: String = "SYSTEM",
+    val onboardingCompleted: Boolean = false,
+    val autoEcoOnBatterySaver: Boolean = true
 )
 

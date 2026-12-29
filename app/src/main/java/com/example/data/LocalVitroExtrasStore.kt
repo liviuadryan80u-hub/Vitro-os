@@ -66,6 +66,9 @@ class LocalVitroExtrasStore(private val context: Context) {
     private val keyWallpaperIntervalHours = intPreferencesKey("wallpaper_rotation_interval_hours")
     private val keyWallpaperLastChangedMs = longPreferencesKey("wallpaper_last_changed_ms")
     private val keyAutoThemeFromWallpaper = booleanPreferencesKey("auto_theme_from_wallpaper")
+    private val keyAppLanguage = stringPreferencesKey("app_language_code")
+    private val keyOnboardingCompleted = booleanPreferencesKey("onboarding_completed_v19")
+    private val keyAutoEcoOnBatterySaver = booleanPreferencesKey("auto_eco_battery_saver")
 
     val extrasFlow: Flow<VitroExtrasState> = context.vitroExtrasDataStore.data.map { prefs ->
         VitroExtrasState(
@@ -101,8 +104,24 @@ class LocalVitroExtrasStore(private val context: Context) {
             wallpaperPlaylistUris = parseStringList(prefs[keyWallpaperPlaylist].orEmpty()),
             wallpaperRotationIntervalHours = (prefs[keyWallpaperIntervalHours] ?: 2).coerceIn(0, 24),
             wallpaperLastChangedMs = prefs[keyWallpaperLastChangedMs] ?: 0L,
-            autoThemeFromWallpaper = prefs[keyAutoThemeFromWallpaper] ?: true
+            autoThemeFromWallpaper = prefs[keyAutoThemeFromWallpaper] ?: true,
+            appLanguage = prefs[keyAppLanguage].orEmpty().ifBlank { "SYSTEM" },
+            onboardingCompleted = prefs[keyOnboardingCompleted] ?: false,
+            autoEcoOnBatterySaver = prefs[keyAutoEcoOnBatterySaver] ?: true
         )
+    }
+
+    suspend fun setAppLanguage(code: String) {
+        val safe = if (code in listOf("SYSTEM", "RO", "EN")) code else "SYSTEM"
+        context.vitroExtrasDataStore.edit { it[keyAppLanguage] = safe }
+    }
+
+    suspend fun setOnboardingCompleted(done: Boolean) {
+        context.vitroExtrasDataStore.edit { it[keyOnboardingCompleted] = done }
+    }
+
+    suspend fun setAutoEcoOnBatterySaver(enabled: Boolean) {
+        context.vitroExtrasDataStore.edit { it[keyAutoEcoOnBatterySaver] = enabled }
     }
 
     suspend fun setFocusProfile(profile: FocusProfile) {

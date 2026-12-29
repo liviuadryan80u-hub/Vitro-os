@@ -464,6 +464,18 @@ class LauncherViewModel(
         viewModelScope.launch { extrasStore.setOneHandMode(enabled) }
     }
 
+    fun setAppLanguage(code: String) {
+        viewModelScope.launch { extrasStore.setAppLanguage(code) }
+    }
+
+    fun completeOnboarding() {
+        viewModelScope.launch { extrasStore.setOnboardingCompleted(true) }
+    }
+
+    fun setAutoEcoOnBatterySaver(enabled: Boolean) {
+        viewModelScope.launch { extrasStore.setAutoEcoOnBatterySaver(enabled) }
+    }
+
     fun setShowGlassPill(enabled: Boolean) {
         viewModelScope.launch { extrasStore.setShowGlassPill(enabled) }
     }

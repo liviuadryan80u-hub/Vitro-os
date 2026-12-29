@@ -477,31 +477,32 @@ class AppDiscoveryManager(private val context: Context) {
         }
     }
 
-    fun openNotificationAccessSettings() {
-        try {
-            context.startActivity(
-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (_: Exception) {
+    private fun startSettingsWithFallback(primaryAction: String) {
+        val candidates = listOf(
+            Intent(primaryAction).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        for (intent in candidates) {
+            try {
+                context.startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
         }
+    }
+
+    fun openNotificationAccessSettings() {
+        startSettingsWithFallback(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
     }
 
     fun openUsageAccessSettings() {
-        try {
-            context.startActivity(
-                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (_: Exception) {
-        }
+        startSettingsWithFallback(Settings.ACTION_USAGE_ACCESS_SETTINGS)
     }
 
     fun openDefaultLauncherSettings() {
-        try {
-            context.startActivity(
-                Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (_: Exception) {
-        }
+        startSettingsWithFallback(Settings.ACTION_HOME_SETTINGS)
     }
 
     fun getIconPackComponent(packPkg: String): ComponentName? {

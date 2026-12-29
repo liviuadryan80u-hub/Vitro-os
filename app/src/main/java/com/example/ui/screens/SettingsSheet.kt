@@ -47,9 +47,12 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Shuffle
@@ -122,7 +125,9 @@ import com.example.launcher.InstalledApp
 import com.example.ui.components.AppIconItem
 import com.example.ui.theme.GlassSurface
 import com.example.ui.theme.LiquidGlassBackdrop
+import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.LocalGlassConfig
+import com.example.ui.theme.LocalVitroStrings
 import com.example.ui.theme.parseHexColor
 import kotlin.math.abs
 
@@ -189,10 +194,17 @@ fun SettingsSheet(
     onSavePersonalGeminiKey: (String) -> Unit = {},
     onVerifyPersonalGeminiKey: (String) -> Unit = {},
     wallpaperDimAlpha: Float = 0.24f,
-    onChangeWallpaperDimAlpha: (Float) -> Unit = {}
+    onChangeWallpaperDimAlpha: (Float) -> Unit = {},
+    appLanguage: String = "SYSTEM",
+    autoEcoOnBatterySaver: Boolean = true,
+    autoEcoTriggered: Boolean = false,
+    onSelectLanguage: (String) -> Unit = {},
+    onToggleAutoEcoOnBatterySaver: (Boolean) -> Unit = {},
+    onOpenOnboarding: () -> Unit = {}
 ) {
     BackHandler(onBack = onClose)
     val context = LocalContext.current
+    val strings = LocalVitroStrings.current
     val density = LocalDensity.current
     val uriHandler = LocalUriHandler.current
     val glass = LocalGlassConfig.current
@@ -381,12 +393,12 @@ fun SettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(R.string.settings_title),
+                        text = strings.settingsTitle,
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Glisează ↓",
+                        text = strings.swipeHint,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -395,7 +407,7 @@ fun SettingsSheet(
                 Spacer(Modifier.height(10.dp))
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val tabs = listOf("Teme", "Iconițe", "Gesturi", "Sistem & Cloud")
+                    val tabs = listOf(strings.tabThemes, strings.tabIcons, strings.tabGestures, strings.tabSystem)
                     items(tabs.indices.toList()) { idx ->
                         Box(
                             modifier = Modifier
@@ -1111,10 +1123,56 @@ fun SettingsSheet(
                             var pageTitleDraft by remember(homePageTitle) { mutableStateOf(homePageTitle) }
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Experiență VitroOS v1.8", style = MaterialTheme.typography.titleMedium)
+                                    Text("Experiență VitroOS v1.9 Beta", style = MaterialTheme.typography.titleMedium)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.Language, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(strings.languageTitle, style = MaterialTheme.typography.bodyLarge)
+                                            Text(strings.languageSubtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        AppLanguage.entries.forEach { lang ->
+                                            val sel = AppLanguage.fromCode(appLanguage) == lang
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(
+                                                        if (sel) glass.accent.copy(alpha = if (glass.isDarkGlass) 0.34f else 0.22f)
+                                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                                    )
+                                                    .border(
+                                                        width = if (sel) 1.dp else 0.dp,
+                                                        color = if (sel) glass.accent else Color.Transparent,
+                                                        shape = RoundedCornerShape(12.dp)
+                                                    )
+                                                    .clickable { onSelectLanguage(lang.code) }
+                                                    .padding(vertical = 10.dp)
+                                                    .testTag("settings_lang_${lang.code.lowercase()}"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = lang.label,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = if (sel) glass.accentText else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
                                     SettingSwitchRow(
-                                        title = "Mod O singură mână (S24 Ultra)",
-                                        subtitle = "Coboară ceasul și iconițele mai aproape de deget",
+                                        title = strings.ecoAutoTitle,
+                                        subtitle = if (autoEcoTriggered) "${strings.ecoAutoSubtitle} • (${strings.activeBadge})" else strings.ecoAutoSubtitle,
+                                        checked = autoEcoOnBatterySaver,
+                                        onCheckedChange = onToggleAutoEcoOnBatterySaver
+                                    )
+                                    SettingSwitchRow(
+                                        title = strings.oneHandTitle,
+                                        subtitle = strings.oneHandSubtitle,
                                         checked = oneHandMode,
                                         onCheckedChange = onToggleOneHandMode
                                     )
@@ -1202,7 +1260,7 @@ fun SettingsSheet(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         OutlinedButton(
-                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.8.json") },
+                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.9.json") },
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.weight(1f).testTag("export_backup_button")
                                         ) {
@@ -1374,6 +1432,73 @@ fun SettingsSheet(
                                             }
                                         }
                                     }
+                                    var diagCopied by remember { mutableStateOf(false) }
+                                    GlassSurface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        tintColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+                                    ) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(strings.betaCardTitle, style = MaterialTheme.typography.titleMedium)
+                                            }
+                                            Text(
+                                                text = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL} • Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            OutlinedButton(
+                                                onClick = onOpenOnboarding,
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.fillMaxWidth().testTag("replay_onboarding_button")
+                                            ) {
+                                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(strings.onboardingReplay)
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val report = buildString {
+                                                        appendLine("VitroOS v1.9.0 Beta (code 21)")
+                                                        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                                                        appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                                                        appendLine("Language: $appLanguage")
+                                                        appendLine("DefaultLauncher: ${deviceStatus.isDefaultLauncher}")
+                                                        appendLine("NotifAccess: ${deviceStatus.hasNotificationAccess}")
+                                                        appendLine("UsageAccess: ${deviceStatus.hasUsageStatsAccess}")
+                                                        appendLine("AutoEcoActive: $autoEcoTriggered")
+                                                    }
+                                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                                    cm?.setPrimaryClip(ClipData.newPlainText("VitroOSBetaReport", report))
+                                                    diagCopied = true
+                                                },
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier.fillMaxWidth().testTag("copy_beta_diagnostics_button")
+                                            ) {
+                                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(if (diagCopied) strings.diagnosticsCopied else strings.copyDiagnostics)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Rounded.Info, contentDescription = null, tint = glass.accentText, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(strings.whatsNewTitle, style = MaterialTheme.typography.labelLarge, color = glass.accentText)
+                                            }
+                                            Text(
+                                                text = strings.whatsNewBody,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(strings.privacyTitle, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                                            Text(
+                                                text = strings.privacyBody,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
                                     OutlinedButton(
                                         onClick = { showResetConfirm = true },
                                         shape = RoundedCornerShape(14.dp),
@@ -1384,7 +1509,7 @@ fun SettingsSheet(
                                         Text("Resetează la setările implicite")
                                     }
                                     Text(
-                                        text = "VitroOS v1.8.7 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.9.0 Beta • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
