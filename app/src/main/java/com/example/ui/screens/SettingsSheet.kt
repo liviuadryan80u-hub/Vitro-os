@@ -951,10 +951,15 @@ fun SettingsSheet(
                                                 }
                                             }
                                             keyVerificationMessage?.let { (ok, msg) ->
+                                                val isQuotaWarning = ok && ("cot" in msg.lowercase() || "limit" in msg.lowercase() || "0" in msg)
                                                 Text(
                                                     text = msg,
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = if (ok) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
+                                                    color = when {
+                                                        !ok -> MaterialTheme.colorScheme.error
+                                                        isQuotaWarning -> MaterialTheme.colorScheme.primary
+                                                        else -> MaterialTheme.colorScheme.tertiary
+                                                    }
                                                 )
                                             }
                                         }
@@ -990,7 +995,7 @@ fun SettingsSheet(
                                         }
                                     }
                                     Text(
-                                        text = "VitroOS v1.8.2 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.8.3 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

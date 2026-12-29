@@ -31,7 +31,13 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "VitroGeminiAi"
 private const val PRIMARY_TIMEOUT_MS = 30_000L
 private const val FALLBACK_TIMEOUT_MS = 45_000L
-private val AI_STUDIO_MODELS = listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash-lite", "gemini-2.0-flash")
+private val AI_STUDIO_MODELS = listOf(
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-2.0-flash-lite",
+    "gemini-2.0-flash"
+)
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -300,6 +306,9 @@ class GeminiAiService {
     }
 
     @Volatile
+    private var discoveredModelsKey: String = ""
+
+    @Volatile
     private var discoveredAiStudioModels: List<String> = emptyList()
 
     private fun discoverAiStudioModels(
@@ -307,7 +316,7 @@ class GeminiAiService {
         client: OkHttpClient = httpClient
     ): List<String> {
         val req = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=40")
+            .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=60")
             .addHeader("x-goog-api-key", cleanKey)
             .get()
             .build()
@@ -342,7 +351,7 @@ class GeminiAiService {
                             }
                         }
                     }
-                    if (supportsGen && name.startsWith("gemini-") &&
+                    if (supportsGen && (name.startsWith("gemini-") || name.startsWith("gemma-3-")) &&
                         "embedding" !in name && "imagen" !in name && "veo" !in name &&
                         "tts" !in name && "robotics" !in name && "computer-use" !in name &&
                         "image" !in name && "audio" !in name && "live" !in name && "customtools" !in name &&
@@ -353,13 +362,16 @@ class GeminiAiService {
                 }
             }
             val sorted = all.sortedWith(
-                compareByDescending<String> { it == "gemini-2.5-flash-lite" }
-                    .thenByDescending { it == "gemini-2.5-flash" }
-                    .thenByDescending { it == "gemini-2.0-flash-lite" }
-                    .thenByDescending { "flash" in it && "thinking" !in it && "preview" !in it }
-                    .thenByDescending { "flash" in it }
+                compareByDescending<String> { it == "gemini-2.5-flash" }
+                    .thenByDescending { it == "gemini-2.5-flash-lite" }
+                    .thenByDescending { it == "gemini-flash-latest" }
+                    .thenByDescending { "gemini-3" in it && "flash" in it }
+                    .thenByDescending { "gemini-" in it && "flash" in it && "thinking" !in it && "preview" !in it }
+                    .thenByDescending { "gemini-" in it && "flash" in it }
+                    .thenByDescending { "gemini-" in it }
                     .thenByDescending { it }
             )
+            discoveredModelsKey = cleanKey
             discoveredAiStudioModels = sorted
             return sorted
         }
@@ -375,7 +387,7 @@ class GeminiAiService {
         val cleanKey = apiKey.trim()
         var lastError: Exception? = null
         val jsonMediaType = "application/json; charset=utf-8".toMediaType()
-        val baseModels = if (discoveredAiStudioModels.isNotEmpty()) {
+        val rawCandidates = if (discoveredModelsKey == cleanKey && discoveredAiStudioModels.isNotEmpty()) {
             (discoveredAiStudioModels + AI_STUDIO_MODELS).distinct()
         } else {
             val live = try {
@@ -389,16 +401,22 @@ class GeminiAiService {
             }
             (live + AI_STUDIO_MODELS).distinct()
         }
+        // If structured JSON schema is required, skip Gemma models (they reject responseSchema) and pick up to 6 distinct candidates
+        val baseModels = rawCandidates
+            .filter { responseSchema == null || !it.startsWith("gemma-") }
+            .distinctBy { it.replace(Regex("-\\d{3}$"), "") }
+            .take(6)
 
         suspend fun tryModel(modelName: String, disableThinking: Boolean = true): String? {
             currentCoroutineContext().ensureActive()
+            val isGemma = modelName.startsWith("gemma-")
             val generationConfigObj = JSONObject().apply {
                 put("maxOutputTokens", maxTokens)
                 put("temperature", 0.35)
-                if (disableThinking && "2.5" in modelName) {
+                if (disableThinking && "2.5" in modelName && !isGemma) {
                     put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
                 }
-                if (responseSchema != null) {
+                if (responseSchema != null && !isGemma) {
                     put("responseMimeType", "application/json")
                     put("responseSchema", responseSchema)
                 }
@@ -462,8 +480,13 @@ class GeminiAiService {
                         404, 429, 500, 502, 503, 504 -> {
                             Log.w(TAG, "AI Studio $modelName failed (${response.code}): $apiErrMsg")
                             lastError = IllegalStateException(
-                                if (response.code == 429) "Limita temporară pentru această cheie a fost atinsă. Încearcă în câteva secunde."
-                                else apiErrMsg.ifBlank { "Serviciul Gemini ($modelName) este ocupat (${response.code})." }
+                                when {
+                                    response.code == 429 && ("limit: 0" in lower || "limit:0" in lower) ->
+                                        "Cota gratuită Google AI Studio este 0 (limit: 0) pentru acest proiect/regiune. Activează Free Tier/Billing în aistudio.google.com."
+                                    response.code == 429 ->
+                                        "Limită 429 ($modelName): ${apiErrMsg.replace('\n', ' ').take(150).ifBlank { "cotă atinsă" }}"
+                                    else -> apiErrMsg.ifBlank { "Serviciul Gemini ($modelName) este ocupat (${response.code})." }
+                                }
                             )
                         }
                         else -> {
@@ -489,7 +512,7 @@ class GeminiAiService {
             return null
         }
 
-        for (modelName in baseModels.take(4)) {
+        for (modelName in baseModels) {
             tryModel(modelName)?.let { return@withContext it }
         }
         throw lastError ?: IllegalStateException("Nu s-a putut obține un răspuns de la Gemini API.")
@@ -501,7 +524,7 @@ class GeminiAiService {
             return Result.failure(IllegalArgumentException("Cheia pare prea scurtă. Copiază cheia completă din aistudio.google.com/apikey."))
         }
         return try {
-            withTimeout(15_000L) {
+            withTimeout(18_000L) {
                 val liveModels = withContext(Dispatchers.IO) {
                     discoverAiStudioModels(clean, verifyHttpClient)
                 }
@@ -528,18 +551,17 @@ class GeminiAiService {
                 } catch (e: SecurityException) {
                     throw e
                 } catch (e: Exception) {
-                    // discoverAiStudioModels already returned 200 OK with valid models, meaning the key is authentic;
-                    // if generateContent hit a temporary 429 rate-limit/quota throttle, still save the valid key!
-                    val msg = e.localizedMessage.orEmpty().lowercase()
-                    if (liveModels.isNotEmpty() && ("limita" in msg || "429" in msg || "quota" in msg || "ocupat" in msg)) {
-                        Result.success("Cheie validată și salvată! ($activeModel • cota Google e temporar ocupată, reîncearcă acțiunea AI în ~30 sec.)")
+                    val raw = e.localizedMessage.orEmpty()
+                    val lower = raw.lowercase()
+                    if (liveModels.isNotEmpty() && ("limit" in lower || "429" in lower || "cot" in lower || "quota" in lower || "ocupat" in lower)) {
+                        Result.success("Cheie salvată! ($raw)")
                     } else {
                         throw e
                     }
                 }
             }
         } catch (e: TimeoutCancellationException) {
-            Result.failure(IOException("Verificarea cheii a expirat (15s). Verifică conexiunea Wi-Fi/4G/5G sau VPN-ul și reîncearcă."))
+            Result.failure(IOException("Verificarea cheii a expirat (18s). Verifică conexiunea Wi-Fi/4G/5G sau VPN-ul și reîncearcă."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
