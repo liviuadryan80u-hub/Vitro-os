@@ -35,6 +35,7 @@ import com.example.launcher.DeviceStatus
 import com.example.launcher.DynamicPaletteExtractor
 import com.example.launcher.FlashlightHelper
 import com.example.launcher.FocusProfile
+import com.example.launcher.FreeHomeItem
 import com.example.launcher.HapticHelper
 import com.example.launcher.IconPackInfo
 import com.example.launcher.InstalledApp
@@ -429,6 +430,14 @@ class LauncherViewModel(
 
     fun resizeNativeWidget(widgetId: Int, deltaDp: Int) {
         viewModelScope.launch { extrasStore.resizeNativeWidget(widgetId, deltaDp) }
+    }
+
+    fun setNativeWidgetHeight(widgetId: Int, heightDp: Int) {
+        viewModelScope.launch { extrasStore.setNativeWidgetHeight(widgetId, heightDp) }
+    }
+
+    fun saveFreeHomeItems(items: List<FreeHomeItem>) {
+        viewModelScope.launch { extrasStore.setFreeHomeItems(items) }
     }
 
     fun toggleWidgetOnHome(widgetId: Int) {
@@ -1123,16 +1132,19 @@ class LauncherViewModel(
         _keyVerificationLoading.value = true
         _keyVerificationMessage.value = null
         viewModelScope.launch {
-            aiService.verifyPersonalApiKey(clean).onSuccess { okMsg ->
-                extrasStore.setPersonalGeminiApiKey(clean)
-                _aiError.value = null
-                _aiPersonalizationError.value = null
-                _keyVerificationMessage.value = true to okMsg
-                _statusBanner.value = "Cheie Gemini AI activă!"
-            }.onFailure { err ->
-                _keyVerificationMessage.value = false to (err.localizedMessage ?: "Cheia nu a putut fi verificată.")
+            try {
+                aiService.verifyPersonalApiKey(clean).onSuccess { okMsg ->
+                    extrasStore.setPersonalGeminiApiKey(clean)
+                    _aiError.value = null
+                    _aiPersonalizationError.value = null
+                    _keyVerificationMessage.value = true to okMsg
+                    _statusBanner.value = "Cheie Gemini AI activă!"
+                }.onFailure { err ->
+                    _keyVerificationMessage.value = false to (err.localizedMessage ?: "Cheia nu a putut fi verificată.")
+                }
+            } finally {
+                _keyVerificationLoading.value = false
             }
-            _keyVerificationLoading.value = false
         }
     }
 

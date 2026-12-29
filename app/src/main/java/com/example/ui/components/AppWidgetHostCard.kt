@@ -49,6 +49,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -99,7 +100,7 @@ fun NativeAppWidgetCard(
     onWidgetRemoved: (Int) -> Unit,
     widgetHeights: Map<Int, Int> = emptyMap(),
     homeWidgetIds: List<Int> = emptyList(),
-    onResizeWidget: (widgetId: Int, deltaDp: Int) -> Unit = { _, _ -> },
+    onSetWidgetHeight: (widgetId: Int, heightDp: Int) -> Unit = { _, _ -> },
     onTogglePinHome: (widgetId: Int) -> Unit = {},
     showHeader: Boolean = true,
     modifier: Modifier = Modifier
@@ -409,18 +410,14 @@ fun NativeAppWidgetCard(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { onResizeWidget(widgetId, -24) },
-                                            modifier = Modifier.testTag("widget_shrink_$widgetId")
-                                        ) {
-                                            Icon(Icons.Rounded.Remove, contentDescription = "Micșorează widget", modifier = Modifier.size(18.dp))
-                                        }
-                                        IconButton(
-                                            onClick = { onResizeWidget(widgetId, +24) },
-                                            modifier = Modifier.testTag("widget_grow_$widgetId")
-                                        ) {
-                                            Icon(Icons.Rounded.Add, contentDescription = "Mărește widget", modifier = Modifier.size(18.dp))
-                                        }
+                                        Slider(
+                                            value = heightInt.toFloat(),
+                                            onValueChange = { onSetWidgetHeight(widgetId, it.toInt()) },
+                                            valueRange = 84f..360f,
+                                            modifier = Modifier
+                                                .width(120.dp)
+                                                .testTag("widget_height_slider_$widgetId")
+                                        )
                                         IconButton(
                                             onClick = { onTogglePinHome(widgetId) },
                                             modifier = Modifier.testTag("widget_pin_home_$widgetId")
@@ -479,6 +476,84 @@ fun NativeAppWidgetCard(
             appWidgetManager = appWidgetManager,
             onSelect = ::bindProvider,
             onDismiss = { showPicker = false }
+        )
+    }
+}
+
+/**
+ * Renders a single native Android AppWidget inside a Liquid Glass card at any free DIY width/height.
+ */
+@Composable
+fun SingleNativeWidgetBox(
+    widgetId: Int,
+    heightDp: Int,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val density = LocalDensity.current
+    val appWidgetManager = remember(appContext) { AppWidgetManager.getInstance(appContext) }
+    val appWidgetHost = remember(appContext) { AppWidgetHost(appContext, VITRO_APPWIDGET_HOST_ID) }
+
+    DisposableEffect(appWidgetHost) {
+        try {
+            appWidgetHost.startListening()
+        } catch (_: Exception) {
+        }
+        onDispose {
+            try {
+                appWidgetHost.stopListening()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    val info = remember(widgetId) {
+        try {
+            appWidgetManager.getAppWidgetInfo(widgetId)
+        } catch (_: Exception) {
+            null
+        }
+    } ?: return
+
+    val safeHeight = heightDp.coerceIn(84, 380)
+    var measuredWidthDp by remember(widgetId) { mutableIntStateOf(300) }
+
+    GlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        elevatedAlphaBoost = 0.04f
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                val safeCtx = ctx.findActivity() ?: ctx
+                try {
+                    appWidgetHost.createView(safeCtx, widgetId, info).apply {
+                        setAppWidget(widgetId, info)
+                        setPadding(0, 0, 0, 0)
+                        updateAppWidgetSize(Bundle(), measuredWidthDp, safeHeight, measuredWidthDp, safeHeight)
+                    }
+                } catch (_: Exception) {
+                    AppWidgetHostView(safeCtx)
+                }
+            },
+            update = { hostView ->
+                try {
+                    hostView.updateAppWidgetSize(Bundle(), measuredWidthDp, safeHeight, measuredWidthDp, safeHeight)
+                } catch (_: Exception) {
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp)
+                .height(safeHeight.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .onSizeChanged { sz ->
+                    val wDp = with(density) { sz.width.toDp().value.toInt() }.coerceAtLeast(110)
+                    if (wDp != measuredWidthDp) {
+                        measuredWidthDp = wDp
+                    }
+                }
         )
     }
 }

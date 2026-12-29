@@ -150,6 +150,27 @@ val DEFAULT_HOME_BLOCK_ORDER = listOf(
     "APP_GRID"
 )
 
+enum class HomeItemKind {
+    CLOCK,
+    SMART_WIDGET,
+    NATIVE_WIDGET,
+    PINNED_FOLDER,
+    APP
+}
+
+@Immutable
+data class FreeHomeItem(
+    val id: String,
+    val kind: HomeItemKind,
+    val key: String,
+    val page: Int = 0,
+    val xFrac: Float = 0f,
+    val yFrac: Float = 0f,
+    val widthFrac: Float = 1f,
+    val scale: Float = 1f,
+    val zOrder: Int = 0
+)
+
 @Immutable
 data class VitroExtrasState(
     val focusProfile: FocusProfile = FocusProfile.ALL,
@@ -179,6 +200,7 @@ data class VitroExtrasState(
     val homePageCount: Int = 2,
     val homeLayoutLocked: Boolean = false,
     val wallpaperDimAlpha: Float = 0.24f,
-    val customWallpaperIsDark: Boolean = true
+    val customWallpaperIsDark: Boolean = true,
+    val freeHomeItems: List<FreeHomeItem> = emptyList()
 )
 

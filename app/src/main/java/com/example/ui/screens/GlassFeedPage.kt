@@ -108,7 +108,7 @@ fun GlassFeedPage(
     onLaunchApp: (InstalledApp) -> Unit,
     onWidgetAdded: (Int) -> Unit,
     onWidgetRemoved: (Int) -> Unit,
-    onResizeWidget: (Int, Int) -> Unit = { _, _ -> },
+    onSetWidgetHeight: (Int, Int) -> Unit = { _, _ -> },
     onToggleWidgetHome: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -484,7 +484,7 @@ fun GlassFeedPage(
             onWidgetRemoved = onWidgetRemoved,
             widgetHeights = nativeWidgetHeights,
             homeWidgetIds = homeWidgetIds,
-            onResizeWidget = onResizeWidget,
+            onSetWidgetHeight = onSetWidgetHeight,
             onTogglePinHome = onToggleWidgetHome
         )
 

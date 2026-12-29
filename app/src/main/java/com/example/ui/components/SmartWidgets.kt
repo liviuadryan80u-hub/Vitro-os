@@ -9,12 +9,15 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -111,7 +114,6 @@ fun GlassClockHeader(
         SimpleDateFormat("EEEE, d MMMM", Locale("ro", "RO")).format(now)
             .replaceFirstChar { it.uppercase() }
     }
-    val scaledSp = (46f * clockScale).coerceIn(32f, 64f).sp
     val textAlignHoriz = when (clockAlignment) {
         "CENTER" -> Alignment.CenterHorizontally
         "END" -> Alignment.End
@@ -124,74 +126,80 @@ fun GlassClockHeader(
         blurRadius = 8f
     )
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val widthFactor = (maxWidth.value / 340f).coerceIn(0.62f, 1.15f)
+        val scaledSp = (46f * clockScale * widthFactor).coerceIn(24f, 68f).sp
+        val compactMode = maxWidth < 235.dp
+
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (clockAlignment == "END") {
-                BatteryStatusBadge(
-                    deviceStatus = deviceStatus,
-                    batterySaverGlass = batterySaverGlass,
-                    onToggleBatterySaver = onToggleBatterySaver
-                )
-                Spacer(Modifier.width(10.dp))
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .combinedClickable(
-                        onClick = {},
-                        onLongClick = onClockLongClick
-                    ),
-                horizontalAlignment = textAlignHoriz
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = timeText,
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontFeatureSettings = "tnum",
-                        fontSize = scaledSp,
-                        lineHeight = scaledSp * 1.04f,
-                        shadow = textShadow
-                    ),
-                    color = if (useLightText) Color.White else MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = dateText,
-                    style = MaterialTheme.typography.bodyMedium.copy(shadow = textShadow),
-                    color = if (useLightText) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(4.dp))
-                ClockWeatherPill(
-                    weatherState = weatherState,
-                    expanded = showHourlyForecast,
-                    onClick = {
-                        when {
-                            !weatherState.hasPermission -> locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                            weatherState.loaded -> showHourlyForecast = !showHourlyForecast
-                            else -> onRefreshWeather()
-                        }
-                    }
-                )
-            }
+                if (clockAlignment == "END" && !compactMode) {
+                    BatteryStatusBadge(
+                        deviceStatus = deviceStatus,
+                        batterySaverGlass = batterySaverGlass,
+                        onToggleBatterySaver = onToggleBatterySaver
+                    )
+                    Spacer(Modifier.width(10.dp))
+                }
 
-            if (clockAlignment != "END") {
-                Spacer(Modifier.width(10.dp))
-                BatteryStatusBadge(
-                    deviceStatus = deviceStatus,
-                    batterySaverGlass = batterySaverGlass,
-                    onToggleBatterySaver = onToggleBatterySaver
-                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = onClockLongClick
+                        ),
+                    horizontalAlignment = textAlignHoriz
+                ) {
+                    Text(
+                        text = timeText,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontFeatureSettings = "tnum",
+                            fontSize = scaledSp,
+                            lineHeight = scaledSp * 1.04f,
+                            shadow = textShadow
+                        ),
+                        color = if (useLightText) Color.White else MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = dateText,
+                        style = MaterialTheme.typography.bodyMedium.copy(shadow = textShadow),
+                        color = if (useLightText) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    ClockWeatherPill(
+                        weatherState = weatherState,
+                        expanded = showHourlyForecast,
+                        onClick = {
+                            when {
+                                !weatherState.hasPermission -> locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                weatherState.loaded -> showHourlyForecast = !showHourlyForecast
+                                else -> onRefreshWeather()
+                            }
+                        }
+                    )
+                }
+
+                if (clockAlignment != "END" && !compactMode) {
+                    Spacer(Modifier.width(10.dp))
+                    BatteryStatusBadge(
+                        deviceStatus = deviceStatus,
+                        batterySaverGlass = batterySaverGlass,
+                        onToggleBatterySaver = onToggleBatterySaver
+                    )
+                }
             }
-        }
 
         AnimatedVisibility(visible = showHourlyForecast && weatherState.loaded && weatherState.hourly.isNotEmpty()) {
             GlassSurface(
@@ -252,6 +260,7 @@ fun GlassClockHeader(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -396,74 +405,83 @@ fun SmartWidgetStack(
         shape = RoundedCornerShape(22.dp),
         elevatedAlphaBoost = 0.08f
     ) {
-        Column(modifier = Modifier.padding(innerPad)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WidgetTabChip(
-                        selected = activeTab == 0,
-                        label = "Gemini AI",
-                        tag = "widget_tab_ai",
-                        onClick = { activeTab = 0 }
-                    )
-                    WidgetTabChip(
-                        selected = activeTab == 1,
-                        label = if (notifications.isNotEmpty()) "Live (${notifications.size})" else "Live",
-                        tag = "widget_tab_live",
-                        onClick = { activeTab = 1 }
-                    )
-                    WidgetTabChip(
-                        selected = activeTab == 2,
-                        label = "Sistem",
-                        tag = "widget_tab_system",
-                        onClick = { activeTab = 2 }
-                    )
-                }
-                IconButton(
-                    onClick = onRefreshAi,
-                    modifier = Modifier.testTag("widget_ai_refresh_button")
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isNarrow = maxWidth < 250.dp
+            val maxRecApps = if (maxWidth < 210.dp) 2 else if (maxWidth < 280.dp) 3 else 4
+            Column(modifier = Modifier.padding(innerPad)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (aiLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = glass.accent
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 4.dp else 6.dp)
+                    ) {
+                        WidgetTabChip(
+                            selected = activeTab == 0,
+                            label = if (isNarrow) "AI" else "Gemini AI",
+                            tag = "widget_tab_ai",
+                            onClick = { activeTab = 0 }
                         )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Actualizează widget inteligent",
-                            tint = glass.accent,
-                            modifier = Modifier.size(20.dp)
+                        WidgetTabChip(
+                            selected = activeTab == 1,
+                            label = if (notifications.isNotEmpty()) "Live (${notifications.size})" else "Live",
+                            tag = "widget_tab_live",
+                            onClick = { activeTab = 1 }
+                        )
+                        WidgetTabChip(
+                            selected = activeTab == 2,
+                            label = "Sistem",
+                            tag = "widget_tab_system",
+                            onClick = { activeTab = 2 }
                         )
                     }
+                    IconButton(
+                        onClick = onRefreshAi,
+                        modifier = Modifier.testTag("widget_ai_refresh_button")
+                    ) {
+                        if (aiLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = glass.accent
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "Actualizează widget inteligent",
+                                tint = glass.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
-            }
 
-            Spacer(Modifier.height((6f * compactScale).coerceIn(4f, 10f).dp))
+                Spacer(Modifier.height((6f * compactScale).coerceIn(4f, 10f).dp))
 
-            AnimatedContent(targetState = activeTab, label = "smart_widget_content") { tab ->
-                when (tab) {
-                    0 -> AiFocusWidgetBody(
-                        insight = insight,
-                        recommendedApps = recommendedApps,
-                        iconStyle = iconStyle,
-                        aiLoading = aiLoading,
-                        aiError = aiError,
-                        onRefreshAi = onRefreshAi,
-                        onLocalSort = onLocalSort,
-                        onLaunchApp = onLaunchApp
-                    )
-                    1 -> LiveNotificationsWidgetBody(
-                        notifications = notifications,
-                        hasAccess = hasNotificationAccess,
-                        onOpenApp = onOpenNotificationApp,
-                        onGrantAccess = onGrantNotificationAccess
-                    )
-                    else -> SystemPulseWidgetBody(deviceStatus = deviceStatus)
+                AnimatedContent(targetState = activeTab, label = "smart_widget_content") { tab ->
+                    when (tab) {
+                        0 -> AiFocusWidgetBody(
+                            insight = insight,
+                            recommendedApps = recommendedApps.take(maxRecApps),
+                            iconStyle = iconStyle,
+                            aiLoading = aiLoading,
+                            aiError = aiError,
+                            onRefreshAi = onRefreshAi,
+                            onLocalSort = onLocalSort,
+                            onLaunchApp = onLaunchApp
+                        )
+                        1 -> LiveNotificationsWidgetBody(
+                            notifications = notifications,
+                            hasAccess = hasNotificationAccess,
+                            onOpenApp = onOpenNotificationApp,
+                            onGrantAccess = onGrantNotificationAccess
+                        )
+                        else -> SystemPulseWidgetBody(deviceStatus = deviceStatus)
+                    }
                 }
             }
         }

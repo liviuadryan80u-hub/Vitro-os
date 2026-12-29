@@ -731,7 +731,7 @@ fun SettingsSheet(
                             var pageTitleDraft by remember(homePageTitle) { mutableStateOf(homePageTitle) }
                             GlassSurface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Experiență VitroOS v1.4", style = MaterialTheme.typography.titleMedium)
+                                    Text("Experiență VitroOS v1.8", style = MaterialTheme.typography.titleMedium)
                                     SettingSwitchRow(
                                         title = "Mod O singură mână (S24 Ultra)",
                                         subtitle = "Coboară ceasul și iconițele mai aproape de deget",
@@ -822,7 +822,7 @@ fun SettingsSheet(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         OutlinedButton(
-                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.2.json") },
+                                            onClick = { exportBackupLauncher.launch("vitroos-backup-v1.8.json") },
                                             shape = RoundedCornerShape(14.dp),
                                             modifier = Modifier.weight(1f).testTag("export_backup_button")
                                         ) {
@@ -990,7 +990,7 @@ fun SettingsSheet(
                                         }
                                     }
                                     Text(
-                                        text = "VitroOS v1.5.0 • Liquid Glass Launcher",
+                                        text = "VitroOS v1.8.0 • Liquid Glass Launcher",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

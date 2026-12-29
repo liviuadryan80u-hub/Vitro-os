@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
 private const val TAG = "VitroGeminiAi"
 private const val PRIMARY_TIMEOUT_MS = 30_000L
 private const val FALLBACK_TIMEOUT_MS = 45_000L
-private val AI_STUDIO_MODELS = listOf("gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
+private val AI_STUDIO_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -187,12 +187,23 @@ class GeminiAiService {
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(55, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
-            .callTimeout(65, TimeUnit.SECONDS)
-            .pingInterval(20, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
+            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(24, TimeUnit.SECONDS)
+            .writeTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(28, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+    }
+
+    private val verifyHttpClient by lazy {
+        OkHttpClient.Builder()
+            .protocols(listOf(okhttp3.Protocol.HTTP_1_1))
+            .connectTimeout(7, TimeUnit.SECONDS)
+            .readTimeout(9, TimeUnit.SECONDS)
+            .writeTimeout(7, TimeUnit.SECONDS)
+            .callTimeout(12, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
             .build()
     }
 
@@ -291,44 +302,63 @@ class GeminiAiService {
     @Volatile
     private var discoveredAiStudioModels: List<String> = emptyList()
 
-    private fun discoverAiStudioModels(cleanKey: String): List<String> {
-        return try {
-            val req = Request.Builder()
-                .url("https://generativelanguage.googleapis.com/v1beta/models")
-                .addHeader("x-goog-api-key", cleanKey)
-                .get()
-                .build()
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return emptyList()
-                val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("models") ?: return emptyList()
-                val all = buildList {
-                    for (i in 0 until arr.length()) {
-                        val obj = arr.optJSONObject(i) ?: continue
-                        val name = obj.optString("name").removePrefix("models/").trim()
-                        val methods = obj.optJSONArray("supportedGenerationMethods")
-                        var supportsGen = false
-                        if (methods != null) {
-                            for (j in 0 until methods.length()) {
-                                if (methods.optString(j) == "generateContent") {
-                                    supportsGen = true
-                                    break
-                                }
+    private fun discoverAiStudioModels(
+        cleanKey: String,
+        client: OkHttpClient = httpClient
+    ): List<String> {
+        val req = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=40")
+            .addHeader("x-goog-api-key", cleanKey)
+            .get()
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val rawBody = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                val apiErrMsg = try {
+                    JSONObject(rawBody).optJSONObject("error")?.optString("message").orEmpty()
+                } catch (_: Exception) {
+                    ""
+                }
+                when (resp.code) {
+                    400 -> if ("api key" in apiErrMsg.lowercase() || "api_key" in apiErrMsg.lowercase() || "key not valid" in apiErrMsg.lowercase()) {
+                        throw IllegalArgumentException("Cheia Google AI Studio este invalidă. Verifică să fie copiată complet.")
+                    }
+                    401, 403 -> throw SecurityException("Cheia nu are acces la Gemini API. Generează o cheie nouă în aistudio.google.com/apikey.")
+                }
+                return emptyList()
+            }
+            val arr = JSONObject(rawBody).optJSONArray("models") ?: return emptyList()
+            val all = buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val name = obj.optString("name").removePrefix("models/").trim()
+                    val methods = obj.optJSONArray("supportedGenerationMethods")
+                    var supportsGen = false
+                    if (methods != null) {
+                        for (j in 0 until methods.length()) {
+                            if (methods.optString(j) == "generateContent") {
+                                supportsGen = true
+                                break
                             }
                         }
-                        if (supportsGen && name.startsWith("gemini-") && "embedding" !in name && "imagen" !in name && "veo" !in name) {
-                            add(name)
-                        }
+                    }
+                    if (supportsGen && name.startsWith("gemini-") &&
+                        "embedding" !in name && "imagen" !in name && "veo" !in name &&
+                        "tts" !in name && "robotics" !in name && "computer-use" !in name
+                    ) {
+                        add(name)
                     }
                 }
-                val sorted = all.sortedWith(
-                    compareByDescending<String> { "flash" in it }
-                        .thenByDescending { it }
-                )
-                discoveredAiStudioModels = sorted
-                sorted
             }
-        } catch (_: Exception) {
-            emptyList()
+            val sorted = all.sortedWith(
+                compareByDescending<String> { it == "gemini-2.5-flash-lite" }
+                    .thenByDescending { it == "gemini-2.5-flash" }
+                    .thenByDescending { "flash" in it && "thinking" !in it && "exp" !in it }
+                    .thenByDescending { "flash" in it }
+                    .thenByDescending { it }
+            )
+            discoveredAiStudioModels = sorted
+            return sorted
         }
     }
 
@@ -336,18 +366,35 @@ class GeminiAiService {
         apiKey: String,
         prompt: String,
         responseSchema: JSONObject?,
-        maxTokens: Int
+        maxTokens: Int,
+        client: OkHttpClient = httpClient
     ): String = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         var lastError: Exception? = null
         val jsonMediaType = "application/json; charset=utf-8".toMediaType()
-        val initialList = (discoveredAiStudioModels + AI_STUDIO_MODELS).distinct()
+        val baseModels = if (discoveredAiStudioModels.isNotEmpty()) {
+            (discoveredAiStudioModels + AI_STUDIO_MODELS).distinct()
+        } else {
+            val live = try {
+                discoverAiStudioModels(cleanKey, client)
+            } catch (e: IllegalArgumentException) {
+                throw e
+            } catch (e: SecurityException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            (live + AI_STUDIO_MODELS).distinct()
+        }
 
-        suspend fun tryModel(modelName: String, forceFreshConnection: Boolean = false): String? {
+        suspend fun tryModel(modelName: String, disableThinking: Boolean = true): String? {
             currentCoroutineContext().ensureActive()
             val generationConfigObj = JSONObject().apply {
                 put("maxOutputTokens", maxTokens)
                 put("temperature", 0.35)
+                if (disableThinking && "2.5" in modelName) {
+                    put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+                }
                 if (responseSchema != null) {
                     put("responseMimeType", "application/json")
                     put("responseSchema", responseSchema)
@@ -361,17 +408,14 @@ class GeminiAiService {
                 put("generationConfig", generationConfigObj)
             }.toString()
 
-            val reqBuilder = Request.Builder()
+            val request = Request.Builder()
                 .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
                 .addHeader("x-goog-api-key", cleanKey)
                 .post(bodyJson.toRequestBody(jsonMediaType))
-            if (forceFreshConnection) {
-                reqBuilder.addHeader("Connection", "close")
-            }
-            val request = reqBuilder.build()
+                .build()
 
             try {
-                httpClient.newCall(request).execute().use { response ->
+                client.newCall(request).execute().use { response ->
                     val respText = response.body?.string().orEmpty()
                     if (response.isSuccessful) {
                         val root = JSONObject(respText)
@@ -404,6 +448,9 @@ class GeminiAiService {
                             if ("api key" in lower || "api_key" in lower || "key not valid" in lower) {
                                 throw IllegalArgumentException("Cheia Google AI Studio este invalidă. Verifică să fie copiată corect din aistudio.google.com/apikey.")
                             }
+                            if (disableThinking && "thinking" in lower) {
+                                return tryModel(modelName, disableThinking = false)
+                            }
                             lastError = IllegalStateException(apiErrMsg.ifBlank { "Cerere invalidă ($modelName)." })
                         }
                         401, 403 -> {
@@ -428,26 +475,18 @@ class GeminiAiService {
             } catch (e: SecurityException) {
                 throw e
             } catch (e: IOException) {
-                Log.w(TAG, "AI Studio network/IO error on $modelName (fresh=$forceFreshConnection): ${e.javaClass.simpleName}: ${e.message}", e)
-                if (!forceFreshConnection) {
-                    httpClient.connectionPool.evictAll()
-                    return tryModel(modelName, forceFreshConnection = true)
-                }
+                Log.w(TAG, "AI Studio network/IO error on $modelName: ${e.javaClass.simpleName}: ${e.message}", e)
                 val netMsg = when (e) {
-                    is java.net.SocketTimeoutException -> "Serverul Google AI Studio a răspuns prea lent (timeout). Atinge pentru reîncercare."
-                    is java.net.UnknownHostException -> "Nu s-a putut rezolva adresa Google AI Studio. Verifică DNS/Wi-Fi sau datele mobile."
-                    else -> "Conexiune întreruptă cu Google AI Studio (${e.javaClass.simpleName}). Verifică internetul și reîncearcă."
+                    is java.net.SocketTimeoutException -> "Serverul Google AI Studio nu a răspuns la timp. Verifică internetul și reîncearcă."
+                    is java.net.UnknownHostException -> "Nu s-a putut contacta Google AI Studio. Verifică DNS/Wi-Fi sau datele mobile."
+                    else -> "Conexiune întreruptă cu Google AI Studio (${e.javaClass.simpleName}). Verifică internetul."
                 }
                 lastError = IOException(netMsg, e)
             }
             return null
         }
 
-        for (modelName in initialList) {
-            tryModel(modelName)?.let { return@withContext it }
-        }
-        val liveModels = discoverAiStudioModels(cleanKey).filterNot { it in initialList }
-        for (modelName in liveModels.take(4)) {
+        for (modelName in baseModels.take(3)) {
             tryModel(modelName)?.let { return@withContext it }
         }
         throw lastError ?: IllegalStateException("Nu s-a putut obține un răspuns de la Gemini API.")
@@ -459,17 +498,28 @@ class GeminiAiService {
             return Result.failure(IllegalArgumentException("Cheia pare prea scurtă. Copiază cheia completă din aistudio.google.com/apikey."))
         }
         return try {
-            val reply = callAiStudioDirect(
-                apiKey = clean,
-                prompt = "Răspunde cu un singur cuvânt: OK",
-                responseSchema = null,
-                maxTokens = 16
-            )
-            if (reply.isNotBlank()) {
-                Result.success("Conexiune Gemini AI reușită! Cheia funcționează direct pe telefon.")
-            } else {
-                Result.failure(IllegalStateException("Răspuns gol de la Gemini API."))
+            withTimeout(15_000L) {
+                val liveModels = withContext(Dispatchers.IO) {
+                    discoverAiStudioModels(clean, verifyHttpClient)
+                }
+                val reply = callAiStudioDirect(
+                    apiKey = clean,
+                    prompt = "Răspunde doar: OK",
+                    responseSchema = null,
+                    maxTokens = 8,
+                    client = verifyHttpClient
+                )
+                val activeModel = liveModels.firstOrNull() ?: AI_STUDIO_MODELS.first()
+                if (reply.isNotBlank()) {
+                    Result.success("Cheie Google AI Studio conectată! ($activeModel)")
+                } else if (liveModels.isNotEmpty()) {
+                    Result.success("Cheie validată! ($activeModel pregătit)")
+                } else {
+                    Result.failure(IllegalStateException("Răspuns gol de la Gemini API."))
+                }
             }
+        } catch (e: TimeoutCancellationException) {
+            Result.failure(IOException("Verificarea cheii a expirat (15s). Verifică conexiunea Wi-Fi/4G/5G sau VPN-ul și reîncearcă."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

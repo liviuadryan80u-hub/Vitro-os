@@ -10,6 +10,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.launcher.CountdownEvent
 import com.example.launcher.DEFAULT_HOME_BLOCK_ORDER
 import com.example.launcher.FocusProfile
+import com.example.launcher.FreeHomeItem
+import com.example.launcher.HomeItemKind
 import com.example.launcher.QuickNoteItem
 import com.example.launcher.VitroExtrasState
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +57,7 @@ class LocalVitroExtrasStore(private val context: Context) {
     private val keyHomeLayoutLocked = booleanPreferencesKey("home_layout_locked")
     private val keyWallpaperDimAlpha = floatPreferencesKey("wallpaper_dim_alpha")
     private val keyCustomWallpaperIsDark = booleanPreferencesKey("custom_wallpaper_is_dark")
+    private val keyFreeHomeItems = stringPreferencesKey("free_home_items_json")
 
     val extrasFlow: Flow<VitroExtrasState> = context.vitroExtrasDataStore.data.map { prefs ->
         VitroExtrasState(
@@ -85,7 +88,8 @@ class LocalVitroExtrasStore(private val context: Context) {
             homePageCount = (prefs[keyHomePageCount] ?: 2).coerceIn(1, 5),
             homeLayoutLocked = prefs[keyHomeLayoutLocked] ?: false,
             wallpaperDimAlpha = (prefs[keyWallpaperDimAlpha] ?: 0.24f).coerceIn(0f, 0.65f),
-            customWallpaperIsDark = prefs[keyCustomWallpaperIsDark] ?: true
+            customWallpaperIsDark = prefs[keyCustomWallpaperIsDark] ?: true,
+            freeHomeItems = parseFreeHomeItems(prefs[keyFreeHomeItems].orEmpty())
         )
     }
 
@@ -202,7 +206,15 @@ class LocalVitroExtrasStore(private val context: Context) {
         context.vitroExtrasDataStore.edit { prefs ->
             val map = parseIntMap(prefs[keyNativeWidgetHeights].orEmpty()).toMutableMap()
             val cur = map[widgetId] ?: 140
-            map[widgetId] = (cur + deltaDp).coerceIn(96, 320)
+            map[widgetId] = (cur + deltaDp).coerceIn(84, 380)
+            prefs[keyNativeWidgetHeights] = serializeIntMap(map)
+        }
+    }
+
+    suspend fun setNativeWidgetHeight(widgetId: Int, heightDp: Int) {
+        context.vitroExtrasDataStore.edit { prefs ->
+            val map = parseIntMap(prefs[keyNativeWidgetHeights].orEmpty()).toMutableMap()
+            map[widgetId] = heightDp.coerceIn(84, 380)
             prefs[keyNativeWidgetHeights] = serializeIntMap(map)
         }
     }
@@ -317,6 +329,12 @@ class LocalVitroExtrasStore(private val context: Context) {
         context.vitroExtrasDataStore.edit { it[keyCustomWallpaperIsDark] = isDark }
     }
 
+    suspend fun setFreeHomeItems(items: List<FreeHomeItem>) {
+        context.vitroExtrasDataStore.edit { prefs ->
+            prefs[keyFreeHomeItems] = serializeFreeHomeItems(items)
+        }
+    }
+
     suspend fun resetHomeLayout() {
         context.vitroExtrasDataStore.edit { prefs ->
             prefs.remove(keyHomeBlockOrder)
@@ -326,8 +344,58 @@ class LocalVitroExtrasStore(private val context: Context) {
             prefs.remove(keyHomeGridSlots)
             prefs.remove(keyHomePageCount)
             prefs.remove(keyHomeLayoutLocked)
+            prefs.remove(keyFreeHomeItems)
         }
     }
+
+    private fun parseFreeHomeItems(raw: String): List<FreeHomeItem> {
+        if (raw.isBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").trim()
+                    val key = obj.optString("key").trim()
+                    val kind = HomeItemKind.entries.firstOrNull {
+                        it.name == obj.optString("kind")
+                    } ?: continue
+                    if (id.isBlank() || key.isBlank()) continue
+                    add(
+                        FreeHomeItem(
+                            id = id,
+                            kind = kind,
+                            key = key,
+                            page = obj.optInt("page", 0).coerceIn(0, 4),
+                            xFrac = obj.optDouble("xFrac", 0.0).toFloat().coerceIn(0f, 0.96f),
+                            yFrac = obj.optDouble("yFrac", 0.0).toFloat().coerceIn(0f, 0.96f),
+                            widthFrac = obj.optDouble("widthFrac", 1.0).toFloat().coerceIn(0.18f, 1.0f),
+                            scale = obj.optDouble("scale", 1.0).toFloat().coerceIn(0.65f, 1.75f),
+                            zOrder = obj.optInt("zOrder", 0)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun serializeFreeHomeItems(items: List<FreeHomeItem>): String = JSONArray().apply {
+        items.forEach { item ->
+            put(JSONObject().apply {
+                put("id", item.id)
+                put("kind", item.kind.name)
+                put("key", item.key)
+                put("page", item.page)
+                put("xFrac", item.xFrac.toDouble())
+                put("yFrac", item.yFrac.toDouble())
+                put("widthFrac", item.widthFrac.toDouble())
+                put("scale", item.scale.toDouble())
+                put("zOrder", item.zOrder)
+            })
+        }
+    }.toString()
 
     private fun parseHomeGridSlots(raw: String): Map<Int, List<String>> {
         if (raw.isBlank()) return emptyMap()
